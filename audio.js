@@ -1,7 +1,7 @@
 /* Recorded brass notes, metronome and the clock everything follows. */
 (function (root) {
 "use strict";
-const SMP={trumpet:[[53,-12],[58,0],[63,-4],[67,-2],[74,6],[81,2],[84,-2]],trombone:[[39,-2],[44,-2],[48,2],[51,2],[56,-4],[62,-4],[65,0]],tuba:[[29,-14],[34,-6],[39,-2],[46,0],[53,0],[58,2]]};
+const SMP={trumpet:[[57,2],[60,0],[63,-2],[65,0],[67,0],[74,5],[77,3],[81,3],[84,3]],trombone:[[34,0],[41,0],[46,0],[50,0],[53,0],[60,0],[65,0]],tuba:[[34,-3],[39,1],[41,-1],[46,0],[50,4],[53,0],[58,1],[62,-2]]};
 let ctx=null,out=null,wet=null; const bufs={},loading={}; let live=[];
 function init(){ if(ctx) return ctx; const A=window.AudioContext||window.webkitAudioContext; ctx=new A({latencyHint:'interactive'}); const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=3; comp.connect(ctx.destination); out=ctx.createGain(); out.gain.value=.95; out.connect(comp);
   const n=ctx.sampleRate*1.1|0,b=ctx.createBuffer(2,n,ctx.sampleRate); for(let c=0;c<2;c++){const d=b.getChannelData(c); for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3.2);} const cv=ctx.createConvolver(); cv.buffer=b; wet=ctx.createGain(); wet.gain.value=.16; wet.connect(cv); cv.connect(comp); return ctx; }
