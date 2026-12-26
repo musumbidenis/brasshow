@@ -20,7 +20,7 @@ const CONCERT=/piano|keyboard|organ|voice|vocal|choir|\bsatb\b|sopranos?\b(?! ?c
 
 /* n.t: 1 = triplet, [a,b] = a notes in the time of b */
 const tf=n=>!n.t?1:n.t===1?2/3:n.t[1]/n.t[0];
-const len=n=>96/n.b*(2-Math.pow(.5,n.dots||0))*tf(n);
+const len=n=>n.d!==undefined?n.d:96/n.b*(2-Math.pow(.5,n.dots||0))*tf(n);
 const barLen=b=>b.time[0]*96/b.time[1];
 const noteLen=(b,n)=>n.full?barLen(b):len(n);
 const barSum=b=>b.notes.reduce((t,n)=>t+noteLen(b,n),0);
@@ -89,7 +89,7 @@ const hasDyn=song=>song.bars.some(b=>b.notes.some(n=>n.dyn||n.hp));
 /* which slurs and hairpins are still open when a note starts: used for drawing across lines */
 function spans(song){ let sl=0,hp=''; for(const b of song.bars) for(const n of b.notes){ n.si=sl; if(n.hpe||n.hp||(n.dyn&&hp)) { n.hi=hp; hp=n.hp||''; } else n.hi=hp; n.ho=hp; sl=Math.max(0,sl-(n.se||0))+(n.ss||0); n.so=sl; } return song; }
 /* volume, speed and note style along the timeline */
-function express(song,T,on){ const E=T.ev,bar=k=>barLen(song.bars[E[k].i]); let cur=on&&hasDyn(song)?LEVEL.mf:0,name=''; const pts=[[0,cur]]; const add=(t,v)=>pts.push([t,v]); let hp=null;
+function express(song,T,on,any){ const E=T.ev,bar=k=>barLen(song.bars[E[k].i]); let cur=on&&(any||hasDyn(song))?LEVEL.mf:0,name=''; const pts=[[0,cur]]; const add=(t,v)=>pts.push([t,v]); let hp=null;
   const step=(t,v)=>{ add(t,cur); cur=v; add(t,v); };
   if(on) for(let k=0;k<E.length;k++){ const e=E[k],n=e.n; if(hp&&k===hp.end){ cur=hp.to; add(e.t,cur); hp=null; }
     if(n.dyn){ if(hp){cur=hp.from+(hp.to-hp.from)*(e.t-hp.t)/Math.max(1,hp.t1-hp.t);hp=null;} if(HIT[n.dyn]){ e.hit=HIT[n.dyn]; if(/p$/.test(n.dyn)) step(e.t,n.dyn==='sfpp'?LEVEL.pp:LEVEL.p); } else step(e.t,LEVEL[n.dyn]); name=/^s?f+z?p+$/.test(n.dyn)?'p':HIT[n.dyn]?name:n.dyn; }
@@ -106,9 +106,19 @@ function express(song,T,on){ const E=T.ev,bar=k=>barLen(song.bars[E[k].i]); let 
   // style: length, joined to the next note, joined from the last one
   let open=0,style=''; if(on) for(const e of E){ const n=e.n; if(n.style) style=n.style; const was=open; open=Math.max(0,open-(n.se||0))+(n.ss||0); const h=e.head; if(!e.cont){ h.art=n.art||(style==='stacc'?'stac':''); h.leg=(was>0||style==='legato')&&!!h.after; } h.link=open>0||style==='legato'; h.br=n.breath; const nx=E[E.indexOf(e)+1]; if(nx) nx.head.after=!n.r&&!n.breath; }
   return T; }
-function timeline(song,flat,follow=true){ const ev=[],bars=[]; let t=0; const seq=flat?song.bars.map((_,i)=>i):order(song); let prev=null;
-  seq.forEach((i,k)=>{ const b=song.bars[i]; bars.push({t,i,L:barSum(b)}); b.notes.forEach((n,j)=>{ const d=noteLen(b,n); const e={t,d,i,j,n,k,m:n.r?null:n.snd}; if(n.held&&prev&&prev.n.tie&&prev.m===e.m){ prev.head.sd+=d; e.head=prev.head; e.cont=1; } else {e.head=e;e.sd=d;} ev.push(e); prev=n.r?null:e; t+=d; }); });
-  return express(song,{ev,bars,total:t},follow); }
+/* con: the shared bar order, bar lengths and clock when several parts play together */
+function timeline(song,flat,follow=true,con){ const ev=[],bars=[]; let t=0; const seq=con?con.seq:flat?song.bars.map((_,i)=>i):order(song); let prev=null;
+  seq.forEach((i,k)=>{ const b=song.bars[i], L=con?con.lens[i]:barSum(b); bars.push({t,i,L}); const end=t+L; let p=t; if(b) b.notes.forEach((n,j)=>{ let d=n.full?L:noteLen(b,n); if(p>=end-.01) return; if(p+d>end+.01) d=end-p; const e={t:p,d,i,j,n,k,m:n.r?null:n.snd}; if(n.held&&prev&&prev.n.tie&&prev.m===e.m&&Math.abs(prev.t+prev.d-p)<.02){ prev.head.sd+=d; e.head=prev.head; e.cont=1; } else {e.head=e;e.sd=d;} ev.push(e); prev=n.r?null:e; p+=d; }); t=end; });
+  if(!ev.length) ev.push({t:0,d:t||96,i:0,j:0,n:{r:1,b:1,full:1},k:0,m:null,sd:t||96}); ev.forEach(e=>{if(!e.head)e.head=e;}); const T=express(song,{ev,bars,total:t},follow,con&&con.dyn); if(con){ T.W=con.T.W; T.T=con.T.T; } return T; }
+/* ---- several parts together ---- */
+const mode=l=>{ const c=new Map(); l.forEach(v=>c.set(v,(c.get(v)||0)+1)); return [...c].sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0][0]; };
+/* one part to lead the others: repeats, jumps, tempo marks and pauses from any part count for all */
+function conduct(songs,flat,follow){ const N=mode(songs.map(s=>s.bars.length)), ref=songs.filter(s=>s.bars.length===N), bars=[],lens=[]; const FL=['rs','re','volta','segno','coda','tocoda','fine','jump','al'];
+  for(let i=0;i<N;i++){ const B=ref.map(s=>s.bars[i]), full=barLen(B[0]); let L=mode(B.map(b=>b.notes.some(n=>n.full)?full:Math.round(barSum(b)*100)/100)); if(L>full*1.01||(L<full*.99&&i>0&&i<N-1&&!B.some(b=>b.re||b.rs||b.volta))) L=full; if(L<=0) L=full; lens.push(L); const c={time:mode(B.map(b=>b.time.join('/'))).split('/').map(Number),key:B[0].key,clef:'G',notes:[]}; for(const f of FL){ const b=B.find(b=>b[f]); if(b) c[f]=b[f]; }
+    const at=new Map([[0,{}]]); for(const b of B){ let t=0; for(const n of b.notes){ const k=Math.round(t*100)/100; if(k<L-.01){ const o=at.get(k)||{}; if(n.tmp&&!o.tmp) o.tmp=n.tmp; if(n.ferm) o.ferm=1; at.set(k,o); } t+=n.full?L:len(n); } } const T=[...at.keys()].sort((a,b)=>a-b); T.forEach((t,q)=>c.notes.push(Object.assign({r:1,b:4,dots:0,d:(T[q+1]??L)-t},at.get(t)))); bars.push(c); }
+  const tempo=(songs.find(s=>s.tempo)||{}).tempo||100, cond={bars,tempo}; const T=timeline(cond,flat,follow); return {cond,lens,seq:T.bars.map(b=>b.i),T,N,dyn:songs.some(hasDyn),tempo}; }
+/* a full score may be written at concert pitch throughout: the reading where the parts share one key wins */
+function settleKeys(songs){ const k=s=>{ const b=s.bars.find(b=>b.notes.some(n=>!n.r))||s.bars[0]; return b; }; const G=songs.filter(s=>typeof s.srcTr!=='number'&&k(s).clef==='G'&&INST[s.src==='anytrombone'?'valve':s.src]); if(!G.length||songs.length<2) return; const wrap=v=>((v+6)%12+12)%12-6; const fixed=songs.filter(s=>!G.includes(s)).map(s=>{const b=k(s);return typeof s.srcTr==='number'?wrap(b.key+FIFTHS[((s.srcTr%12)+12)%12]):b.key;}); const agree=l=>Math.max(...l.map(v=>l.filter(x=>x===v).length)); const tr=agree(fixed.concat(G.map(s=>wrap(k(s).key+FIFTHS[((INST[s.src].tc%12)+12)%12])))), co=agree(fixed.concat(G.map(s=>wrap(k(s).key)))); if(co>tr) G.forEach(s=>s.concert=1); return co>tr; }
 
 /* ---- MusicXML ---- */
 async function unzip(buf){ const d=new DataView(buf),u=new Uint8Array(buf),files={}; let e=buf.byteLength-22; while(e>=0&&d.getUint32(e,true)!==0x06054b50)e--; if(e<0) throw Error('zip'); let p=d.getUint32(e+16,true); const n=d.getUint16(e+10,true);
@@ -131,7 +141,7 @@ async function readXml(buf,part=0){ let u=new Uint8Array(buf),txt; if(u[0]===0x5
         for(const x of e.querySelectorAll('words')){ const w=x.textContent; if(/\bD\.? ?[CS]\.?|da capo|dal segno/i.test(w)){ b.jump=/D\.? ?S|dal segno/i.test(w)?'DS':'DC'; b.al=/al fine/i.test(w)?'fine':/coda/i.test(w)?'coda':null; } else if(/to coda/i.test(w)) b.tocoda=1; else if(/^\s*fine/i.test(w)) b.fine=1; else if(/^\s*coda/i.test(w)) b.coda=1; else if(/\bdecresc|\bdim/i.test(w)){pend.hp='>';pend.hpt=1;} else if(/\bcresc/i.test(w)){pend.hp='<';pend.hpt=1;} else if(/\brit|\brall/i.test(w)) pend.tmp='rit'; else if(/\baccel/i.test(w)) pend.tmp='accel'; else if(/a tempo/i.test(w)) pend.tmp='atempo'; else if(/\blegato/i.test(w)) pend.style='legato'; else if(/\bstacc/i.test(w)) pend.style='stacc'; } }
       else if(e.tagName==='note'){ if(e.querySelector('grace')){ if(e.querySelector('pitch')&&!e.querySelector('chord')) grace.push({s:T(e,'step'),o:+T(e,'octave'),acc:Math.round(+T(e,'alter')||0)}); continue; } const v=T(e,'voice')||'1',sf=T(e,'staff'); if(voice===null) voice=v; if(v!==voice||(sf&&sf!=='1')) continue;
         const chord=!!e.querySelector('chord'), dur=+T(e,'duration')/div*Q; const ty={whole:1,half:2,quarter:4,eighth:8,'16th':16,'32nd':32,'64th':64}[T(e,'type')]; const n={dots:e.querySelectorAll('dot').length};
-        const rest=e.querySelector('rest'); if(ty) n.b=ty; else { n.b=1; let r=96; while(r>dur+.01&&n.b<32){n.b*=2;r/=2;} if(Math.abs(dur-r*1.5)<.01)n.dots=1; }
+        const rest=e.querySelector('rest')||e.querySelector('unpitched'); if(e.querySelector('unpitched')) song.perc=1; if(ty) n.b=ty; else { n.b=1; let r=96; while(r>dur+.01&&n.b<32){n.b*=2;r/=2;} if(Math.abs(dur-r*1.5)<.01)n.dots=1; }
         if(rest&&(rest.getAttribute('measure')==='yes'||!ty&&Math.abs(dur-barLen(b))<.01)){n.r=1;n.full=1;n.b=1;n.dots=0;} else if(rest) n.r=1;
         if(e.querySelector('time-modification')){ const a=+T(e,'actual-notes'),z=+T(e,'normal-notes'); if(a&&z&&a!==z) n.t=a===3&&z===2?1:[a,z]; } if(e.querySelector('trill-mark')&&!rest) n.trill=1; if(!chord&&!rest&&grace.length){ n.gr=grace; } if(!chord) grace=[]; if(!n.r){ n.s=T(e,'step');n.o=+T(e,'octave');n.al=Math.round(+T(e,'alter')||0); if([...e.children].some(x=>x.tagName==='tie'&&x.getAttribute('type')==='start')) n.tie=1; }
         if(!chord){ Object.assign(n,pend); pend={}; } const q=(x)=>e.querySelector('notations '+x); if(!n.r&&!chord){ if(q('strong-accent'))n.art='marc'; else if(q('accent'))n.art='acc'; else if(q('detached-legato')||(q('tenuto')&&q('staccato')))n.art='port'; else if(q('tenuto'))n.art='ten'; else if(q('staccato')||q('staccatissimo'))n.art='stac'; if(q('breath-mark')||q('caesura'))n.breath=1; const c=y=>[...e.querySelectorAll('notations slur')].filter(x=>x.getAttribute('type')===y).length; if(c('start'))n.ss=c('start'); if(c('stop'))n.se=c('stop'); const nd=dynName(q('dynamics')); if(nd)n.dyn=nd; } if(q('fermata'))n.ferm=1;
@@ -147,5 +157,5 @@ async function readXml(buf,part=0){ let u=new Uint8Array(buf),txt; if(u[0]===0x5
 function demo(){ const k=-3,P=s=>s.split('|').map(b=>({time:[4,4],key:k,clef:'F',notes:b.trim().split(' ').map(w=>{const[p,d]=w.split('/'),n={b:parseInt(d),dots:d.includes('.')?1:0};if(p==='r')n.r=1;else{n.s=p[0];n.o=+p[1];}return n;})}));
   return {title:'Jingle Bells',tempo:110,inst:'trombone',sys:[],pages:[],parts:1,notes:[],demo:1,bars:P('G3/4 G3/4 G3/2|G3/4 G3/4 G3/2|G3/4 B3/4 E3/4. F3/8|G3/2 r/2|A3/4 A3/4 A3/4. A3/8|A3/4 G3/4 G3/4 G3/8 G3/8|G3/4 F3/4 F3/4 G3/4|F3/2 B3/2|G3/4 G3/4 G3/2|G3/4 G3/4 G3/2|G3/4 B3/4 E3/4. F3/8|G3/2 r/2|A3/4 A3/4 A3/4. A3/8|A3/4 G3/4 G3/4 G3/8 G3/8|B3/4 B3/4 A3/4 F3/4|E3/2 r/2')}; }
 const nameOf=n=>n.s+({1:'♯','-1':'♭',2:'𝄪','-2':'♭♭'}[n.a]||'');
-root.Music={LEVEL,HIT,instOf,CONCERT,view,describe,readsIn,tf,INST,LET,Q,len,barLen,noteLen,barSum,derive,check,beats,valves,slides,finger,choices,chains,label,order,timeline,readXml,demo,nameOf,keyAlt};
+root.Music={conduct,settleKeys,LEVEL,HIT,instOf,CONCERT,view,describe,readsIn,tf,INST,LET,Q,len,barLen,noteLen,barSum,derive,check,beats,valves,slides,finger,choices,chains,label,order,timeline,readXml,demo,nameOf,keyAlt};
 })(typeof window!=='undefined'?window:globalThis);

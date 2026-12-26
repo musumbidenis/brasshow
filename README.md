@@ -54,3 +54,12 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 - Brass recordings: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments), trimmed and levelled
 - Music symbols: Bravura and other SMuFL fonts (SIL Open Font License), and Emmentaler from LilyPond
 - Libraries loaded from cdnjs: PDF.js and pdf-lib
+
+## Full scores and bands
+
+- Open a full score, a score with its parts, or choose several part files together. They play as one band on one clock.
+- Pick the part to show from the list, or press **Full score** to see every staff with a moving line.
+- **Mixer** sets volume, mute and solo for each part, adds more part files, and has "Band without me" for playing along.
+- Repeats, jumps, tempo marks and pauses found in any part apply to all parts.
+- Full scores written at concert pitch are recognised by comparing the key signatures of the parts.
+- Percussion staves are left out. Scans and photos can't be read.

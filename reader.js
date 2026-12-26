@@ -176,7 +176,7 @@ function readPage(pg,state,opt){
   const ST=sv.staves, Ss=ST.map(s=>s.S).sort((a,b)=>a-b), S=Ss[Ss.length>>1];
   // fonts: which ones hold music symbols
   const fk={}; for(const g of pg.glyphs){ if(!g.b) continue; const k=g.fk; if(!fk[k]) fk[k]={name:g.font,music:MUSIC.test(g.font),seen:{}}; }
-  const memo={}; const cls=g=>{ const k=g.fk+'|'+g.ck+'|'+(g.size/S).toFixed(2); if(k in memo) return memo[k]; return memo[k]=classify(g.polys,g.b,S); };
+  const memo=opt.memo||{}; const cls=g=>{ const k=g.fk+'|'+g.ck+'|'+(g.size/S).toFixed(2); if(k in memo) return memo[k]; return memo[k]=classify(g.polys,g.b,S); };
   for(const g of pg.glyphs){ if(!g.b) continue; const f=fk[g.fk]; if(f.music) continue; const c=cls(g); if(c&&(c.c==='gClef'||c.c==='fClef')&&c.s>.7) f.music=true; }
   const sym=[], txt=[], curves=[], beams=[], small=[], octs=[];
   const near=(x,y)=>{ let b=null,bd=1e9; for(const s of ST){ if(x<s.x0-S*3||x>s.x1+S*3) continue; const d=y<s.top?s.top-y:y>s.bot?y-s.bot:0; if(d<bd){bd=d;b=s;} } return bd<9*S?b:null; };
@@ -302,7 +302,7 @@ function readPage(pg,state,opt){
       for(let i=lineStart;i<bars.length;i++){ const c=(Math.max(bars[i].x0,l.x0)+Math.min(bars[i].x1,l.x1))/2,ov=Math.min(bars[i].x1,l.x1)-Math.max(bars[i].x0,l.x0); if(ov>(bars[i].x1-bars[i].x0)*.5) bars[i].volta=+t.u[0]; } }
     const r=v=>Math.round(v*10)/10, lim=s.bot+S*11, obs=[]; const ob=b=>{ if(b.y1>s.bot+S*.3&&b.y0<lim&&b.x1-b.x0<(s.x1-s.x0)*.8) obs.push([r(b.x0),r(b.y0),r(b.x1),r(b.y1)]); };
     pg.glyphs.forEach(g=>{ if(g.b) ob(g.b); else if(g.u.trim()) ob({x0:g.x,x1:g.x1,y0:g.y-g.size*.7,y1:g.y+g.size*.2}); }); pg.shapes.forEach(q=>ob(q.b)); pg.vl.forEach(v=>{ if(v.y1-v.y0<S*9) ob({x0:v.x-.3,x1:v.x+.3,y0:v.y0,y1:v.y1}); }); ledger.forEach(l=>ob({x0:l.x0,x1:l.x1,y0:l.y-.2,y1:l.y+.2}));
-    out.sys.push({id:sysId,page:pg.no,x0:s.x0,x1:s.x1,top:s.top,bot:s.bot,S,obs});
+    out.sys.push({id:sysId,page:pg.no,x0:s.x0,x1:s.x1,top:s.top,bot:s.bot,S,obs,next:ST.reduce((a,q)=>q.top>s.bot&&q.top<a?q.top:a,1e9)});
   }
   function expression(s,group,flat,my,from){ if(!flat.length) return; const near=(x,l=flat)=>l.reduce((a,n)=>Math.abs(n.x-x)<Math.abs(a.x-x)?n:a), on=flat.filter(n=>!n.r&&!n.full), after=(x,l=flat)=>l.find(n=>n.x>=x), B=bars.slice(from);
     const edge=x=>{ let k=0,d=1e9; B.forEach((b,i)=>{ if(Math.abs(b.x0-x)<d){d=Math.abs(b.x0-x);k=i;} }); const z=B[B.length-1]; return Math.abs(z.x1-x)<d?B.length:k; };
@@ -379,7 +379,14 @@ function findParts(pages,instOf){ const secs=[]; let cur=null; pages.forEach((pg
 async function readPdf(doc,OPS,opt={}){
   const instOf=opt.instOf||(root.Music&&root.Music.instOf)||(()=>null), pages=[]; let images=0;
   for(let i=1;i<=doc.numPages;i++){ if(opt.progress) opt.progress(i,doc.numPages); const page=await doc.getPage(i), pg=await extract(page,OPS); pg.no=i-1; images+=pg.images; pg.sv=staves(pg); pg.groups=systems(pg.sv); pg.L=pageLines(pg); pages.push(pg); if(page.cleanup) page.cleanup(); }
-  const F=findParts(pages,instOf), P=F.parts; let pick=opt.part;
+  const F=findParts(pages,instOf), P=F.parts, memo={}; const one=pick=>readPart(pages,F,pick,Object.assign({},opt,{memo}),instOf,images);
+  if(!opt.all) return one(opt.part);
+  /* every part, for playing them together. A line of the full score is replaced by the player's own page when both have the same bars */
+  const own=[],rows=[],skipped=[],songs=[]; P.forEach((q,i)=>(q.score?rows:own).push(i)); const used=new Set(), ok=s=>s.bars.some(b=>b.notes.some(n=>!n.r)); const cache={}; const get=i=>cache[i]||(cache[i]=one(i));
+  for(const i of rows.length?rows:own){ let n=0; if(opt.progress) opt.progress(songs.length+1,(rows.length||own.length),'part'); await new Promise(r=>setTimeout(r)); const s=get(i); let pickd=s; if(rows.length){ const j=own.find(j=>!used.has(j)&&same(P[j].name,P[i].name)>=2); if(j!==undefined){ used.add(j); const t=get(j); if(t.bars.length===s.bars.length&&ok(t)) pickd=t; } } if(PERC.test(P[i].name)||!ok(pickd)){ skipped.push(P[i].name); continue; } songs.push(pickd); }
+  if(!songs.length) songs.push(one(undefined)); return {songs,skipped}; }
+const PERC=/drum|percuss|cymbal|timp|snare|tambour|triangle|glock|\bperc\b|kit\b/i;
+function readPart(pages,F,pick,opt,instOf,images){ const P=F.parts;
   if(pick===undefined||pick===null||!P[pick]){ const fits=q=>q.inst&&(q.inst===opt.prefer||(q.inst==='anytrombone'&&/valve|trombone/.test(opt.prefer||''))); pick=P.findIndex(fits); if(pick<0) pick=P.findIndex(q=>q.inst); if(pick<0) pick=0; }
   const me=P[pick]||{sec:0,row:0,name:''}, sec=F.secs[me.sec]||{pages:pages.map((_,i)=>i),names:[]};
   const vote={}; if(sec.kind==='score') for(const pi of sec.pages) for(const g of pages[pi].groups){ g.lab=labels(g,pages[pi].L); const full=g.s.length===sec.names.length, al=full?g.s.map((_,i)=>i):align(g.lab,sec.names); al.forEach((k,row)=>{ if(k>=0&&g.lab[k]){ const v=vote[norm(g.lab[k])]=vote[norm(g.lab[k])]||{}; v[row]=(v[row]||0)+(full?100:g.s.length*g.s.length); } }); }
@@ -387,7 +394,7 @@ async function readPdf(doc,OPS,opt={}){
   const state={clef:null,key:0,time:[4,4],sys:0,open:null}, codas=[]; const song={title:'',tempo:null,bars:[],sys:[],pages:pages.map(p=>({w:p.w,h:p.h})),parts:P.length,partNames:P.map(q=>q.name+(q.score&&F.own?' (from the full score)':'')),part:pick,notes:[]}; let text='',lost=0,first=null;
   for(const pi of sec.pages){ const pg=pages[pi]; if(!first) first=pg;
     const choose=sec.kind==='score'?g=>{ if(g.s.length===sec.names.length) return me.row; const lab=g.lab; let k=lab.findIndex(t=>t&&rowOf(t)===me.row); if(k<0&&lab.some(t=>t&&rowOf(t)<0)) k=align(lab,sec.names)[me.row]; if(k>=0) return k; if(!lab.some(Boolean)) lost++; return -1; }:()=>0;
-    const r=readPage(pg,state,{choose,voice:opt.voice}); if(r.codas) for(const c of r.codas) codas.push({i:song.bars.length+c.from+c.edge}); song.bars.push(...r.bars); if(r.sys) song.sys.push(...r.sys); text+='\n'+pg.L.map(l=>l.s).join('\n'); }
+    const r=readPage(pg,state,{choose,voice:opt.voice,memo:opt.memo}); if(r.codas) for(const c of r.codas) codas.push({i:song.bars.length+c.from+c.edge}); song.bars.push(...r.bars); if(r.sys) song.sys.push(...r.sys); text+='\n'+pg.L.map(l=>l.s).join('\n'); }
   if(first){ const top=first.sv.staves[0].top, ls=first.L; const h=ls.filter(l=>l.y<top&&/[A-Za-z]{2}/.test(l.s)).sort((a,b)=>b.size-a.size); if(h[0]) song.title=h[0].s; if(state.q) song.tempo=state.q; else { const w=ls.map(l=>l.y<top+30&&l.s.match(/\b(larghetto|largo|lento|adagio|andantino|andante|moderato|allegretto|allegro|vivace|presto|alla marcia|march tempo)\b/i)).find(Boolean); if(w) song.tempo={largo:50,larghetto:62,lento:56,adagio:68,andante:80,andantino:88,moderato:100,allegretto:110,allegro:126,vivace:144,presto:172}[w[1].toLowerCase()]||112; } }
   if(lost) song.notes.push('hidden'); const head=first?first.L.filter(l=>l.y<first.sv.staves[0].top).map(l=>l.s).join('\n'):''; song.name=me.name==='Part'?'':me.name; let k=me.inst||instOf(song.name)||instOf(head)||null; song.src=k==='anytrombone'?'valve':k; song.inst=k; const C=root.Music&&root.Music.CONCERT; if(!k&&C&&C.test(song.name)) song.concert=1;
   // coda signs: the last one marks the Coda itself, an earlier one the place to leave from
@@ -397,5 +404,5 @@ async function readPdf(doc,OPS,opt={}){
   song.v=3; song.marks=song.bars.reduce((t,b)=>t+(b.jump?1:0)+b.notes.reduce((u,n)=>u+['dyn','hp','art','ferm','ss','tmp','breath'].filter(k=>n[k]).length,0),0);
   song.scan=!song.bars.length&&images>0; song.empty=!song.bars.length; return song;
 }
-root.Reader={readPdf,extract,readPage,staves,classify,setTemplates,mask,hex,boxOf,G,skip:f=>{skipFont=f;}};
+root.Reader={PERC,readPdf,extract,readPage,staves,classify,setTemplates,mask,hex,boxOf,G,skip:f=>{skipFont=f;}};
 })(typeof window!=='undefined'?window:globalThis);
