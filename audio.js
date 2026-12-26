@@ -1,0 +1,19 @@
+/* Recorded brass notes, metronome and the clock everything follows. */
+(function (root) {
+"use strict";
+const SMP={trumpet:[[53,-12],[58,0],[63,-4],[67,-2],[74,6],[81,2],[84,-2]],trombone:[[39,-2],[44,-2],[48,2],[51,2],[56,-4],[62,-4],[65,0]],tuba:[[29,-14],[34,-6],[39,-2],[46,0],[53,0],[58,2]]};
+let ctx=null,out=null,wet=null; const bufs={},loading={}; let live=[];
+function init(){ if(ctx) return ctx; const A=window.AudioContext||window.webkitAudioContext; ctx=new A({latencyHint:'interactive'}); const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=3; comp.connect(ctx.destination); out=ctx.createGain(); out.gain.value=.95; out.connect(comp);
+  const n=ctx.sampleRate*1.1|0,b=ctx.createBuffer(2,n,ctx.sampleRate); for(let c=0;c<2;c++){const d=b.getChannelData(c); for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3.2);} const cv=ctx.createConvolver(); cv.buffer=b; wet=ctx.createGain(); wet.gain.value=.16; wet.connect(cv); cv.connect(comp); return ctx; }
+function load(set){ init(); if(!loading[set]) loading[set]=Promise.all(SMP[set].map(async([m])=>{ try{ const r=await fetch(`samples/${set}-${m}.mp3`); if(!r.ok) throw 0; const a=await r.arrayBuffer(); bufs[set+m]=await new Promise((y,n)=>ctx.decodeAudioData(a,y,n)); }catch(e){} })); return loading[set]; }
+const keep=(n,g)=>{ live.push({n,g}); n.onended=()=>{ live=live.filter(x=>x.n!==n); }; };
+function play(set,midi,t,d,vol=1){ const L=SMP[set].filter(x=>bufs[set+x[0]]); const g=ctx.createGain(); g.connect(out); g.connect(wet); const rel=Math.min(.12,.05+d*.12), hold=Math.max(.05,d-.035);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.012); g.gain.setValueAtTime(vol,t+hold); g.gain.setTargetAtTime(0,t+hold,rel/3);
+  if(!L.length){ const o=ctx.createOscillator(),f=ctx.createBiquadFilter(),hz=440*2**((midi-69)/12); o.type='sawtooth'; o.frequency.value=hz; f.type='lowpass'; f.frequency.setValueAtTime(hz*1.5,t); f.frequency.linearRampToValueAtTime(hz*5,t+.07); g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol*.22,t+.03); g.gain.setValueAtTime(vol*.22,t+hold); g.gain.setTargetAtTime(0,t+hold,rel/3); o.connect(f); f.connect(g); o.start(t); o.stop(t+d+.4); keep(o,g); return; }
+  const s=L.reduce((a,x)=>Math.abs(x[0]-midi)<Math.abs(a[0]-midi)?x:a), rate=2**((midi-s[0]-s[1]/100)/12), buf=bufs[set+s[0]], real=(buf.duration-.5)/rate;
+  const start=(at,off,fade)=>{ const n=ctx.createBufferSource(); n.buffer=buf; n.playbackRate.value=rate; const h=ctx.createGain(); if(fade){h.gain.setValueAtTime(0,at);h.gain.linearRampToValueAtTime(1,at+.3);} n.connect(h); h.connect(g); n.start(at,off); n.stop(Math.min(t+d+.5,at+buf.duration/rate)); keep(n,g); return h; };
+  start(t,.004,false); let at=t+real-.4; while(at<t+d){ start(at,.9,true); at+=(buf.duration-1.5)/rate-.4; } }
+function click(t,strong){ const o=ctx.createOscillator(),g=ctx.createGain(); o.type='triangle'; o.frequency.value=strong?1760:1175; g.gain.setValueAtTime(strong?.5:.3,t); g.gain.exponentialRampToValueAtTime(.001,t+.06); o.connect(g); g.connect(out); o.start(t); o.stop(t+.08); keep(o,g); }
+function silence(){ if(!ctx) return; const t=ctx.currentTime; live.forEach(({n,g})=>{ try{ g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0,t,.015); n.stop(t+.08); }catch(e){ try{n.stop();}catch(_){} } }); live=[]; }
+root.Sound={init,load,play,click,silence,now:()=>ctx?ctx.currentTime:0,lag:()=>ctx?Math.min(.25,(ctx.outputLatency||ctx.baseLatency||0)):0,resume:()=>init().resume()};
+})(window);

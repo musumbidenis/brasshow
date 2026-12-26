@@ -1,0 +1,300 @@
+/* Brass Play-Along: reads notes out of a PDF made by notation software.
+   Works on the drawing itself (staff lines, stems, beams, symbol outlines), so it
+   does not depend on which program or music font made the page. */
+(function (root) {
+"use strict";
+const G = 24;                       // symbol masks are G x G cells
+const Q = 24;                       // ticks per quarter note
+
+/* ---------- geometry ---------- */
+const mul = (m, n) => [m[0]*n[0]+m[2]*n[1], m[1]*n[0]+m[3]*n[1], m[0]*n[2]+m[2]*n[3], m[1]*n[2]+m[3]*n[3], m[0]*n[4]+m[2]*n[5]+m[4], m[1]*n[4]+m[3]*n[5]+m[5]];
+const app = (m, x, y) => [m[0]*x+m[2]*y+m[4], m[1]*x+m[3]*y+m[5]];
+function bez(out, m, x0, y0, a, b, c, d, x, y) {
+  for (let i = 1; i <= 6; i++) { const t = i/6, u = 1-t;
+    const p = app(m, u*u*u*x0+3*u*u*t*a+3*u*t*t*c+t*t*t*x, u*u*u*y0+3*u*u*t*b+3*u*t*t*d+t*t*t*y); out.push(p[0], p[1]); }
+}
+function boxOf(polys) {
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for (const p of polys) for (let i=0;i<p.length;i+=2) { const x=p[i],y=p[i+1]; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+  return {x0,y0,x1,y1};
+}
+/* fill a mask over the shape's own box, non-zero winding */
+function mask(polys, b) {
+  const out = new Uint8Array(G*G), w=(b.x1-b.x0)||1e-6, h=(b.y1-b.y0)||1e-6;
+  for (let r=0;r<G;r++) { const y=b.y0+(r+.5)*h/G, c=[];
+    for (const p of polys) { const n=p.length; for (let i=0;i<n;i+=2) { const j=(i+2)%n, ya=p[i+1], yb=p[j+1];
+      if ((ya<=y)!==(yb<=y)) c.push([p[i]+(y-ya)/(yb-ya)*(p[j]-p[i]), ya<yb?1:-1]); } }
+    c.sort((a,b)=>a[0]-b[0]); let k=0,wd=0;
+    for (let q=0;q<G;q++) { const x=b.x0+(q+.5)*w/G; while(k<c.length&&c[k][0]<=x){wd+=c[k][1];k++;} out[r*G+q]=wd?1:0; } }
+  return out;
+}
+const hex = m => { let s=''; for(let i=0;i<m.length;i+=4) s+=(m[i]*8+m[i+1]*4+m[i+2]*2+m[i+3]).toString(16); return s; };
+const unhex = s => { const m=new Uint8Array(s.length*4); for(let i=0;i<s.length;i++){const v=parseInt(s[i],16);m[i*4]=v>>3;m[i*4+1]=v>>2&1;m[i*4+2]=v>>1&1;m[i*4+3]=v&1;} return m; };
+
+/* ---------- 1. drawing commands -> shapes ---------- */
+async function extract(page, OPS) {
+  const vp = page.getViewport({scale:1}), ops = await page.getOperatorList();
+  const shapes=[], h=[], v=[], glyphs=[];
+  let st={ctm:vp.transform.slice(), lw:1, font:null, size:1, tm:[1,0,0,1,0,0], x:0,y:0,lx:0,ly:0, lead:0, cs:0, ws:0, hs:1, rise:0};
+  const stack=[]; let path=[];
+  const save=()=>stack.push(Object.assign({},st)), restore=()=>{ if(stack.length) st=stack.pop(); };
+  const addBox=(polys,extra)=>{ const b=boxOf(polys); if(b.x1<b.x0) return; if((b.x1-b.x0)>vp.width*.9&&(b.y1-b.y0)>vp.height*.5) return; shapes.push(Object.assign({polys,b},extra)); };
+  let cx=0,cy=0,sx=0,sy=0,cur=null;   // kept between calls: a path can arrive in several pieces
+  function build(o,a){ let i=0; const m=st.ctm; if(!path.length) cur=null;
+    for(const op of o){
+      if(op===OPS.moveTo){cx=sx=a[i++];cy=sy=a[i++];cur={p:app(m,cx,cy),curved:false,closed:false};path.push(cur);}
+      else if(op===OPS.lineTo){cx=a[i++];cy=a[i++];if(cur){const p=app(m,cx,cy);cur.p.push(p[0],p[1]);}}
+      else if(op===OPS.curveTo){if(cur){bez(cur.p,m,cx,cy,a[i],a[i+1],a[i+2],a[i+3],a[i+4],a[i+5]);cur.curved=true;}cx=a[i+4];cy=a[i+5];i+=6;}
+      else if(op===OPS.curveTo2){if(cur){bez(cur.p,m,cx,cy,cx,cy,a[i],a[i+1],a[i+2],a[i+3]);cur.curved=true;}cx=a[i+2];cy=a[i+3];i+=4;}
+      else if(op===OPS.curveTo3){if(cur){bez(cur.p,m,cx,cy,a[i],a[i+1],a[i+2],a[i+3],a[i+2],a[i+3]);cur.curved=true;}cx=a[i+2];cy=a[i+3];i+=4;}
+      else if(op===OPS.rectangle){const x=a[i],y=a[i+1],w=a[i+2],hh=a[i+3];i+=4;path.push(cur={p:[...app(m,x,y),...app(m,x+w,y),...app(m,x+w,y+hh),...app(m,x,y+hh)],curved:false,closed:true});cx=sx=x;cy=sy=y;}
+      else if(op===OPS.closePath){if(cur){cur.closed=true;}cx=sx;cy=sy;} } }
+  const lwPage=()=>Math.max(.05,st.lw*Math.sqrt(Math.abs(st.ctm[0]*st.ctm[3]-st.ctm[1]*st.ctm[2])));
+  function stroke(){ const w=lwPage();
+    for(const s of path){ const p=s.p.slice(); if(s.closed) p.push(p[0],p[1]); if(s.curved) { if(p.length>4) addBox([p],{stroke:true,curved:true}); continue; }
+      for(let i=0;i+3<p.length;i+=2){ const x0=p[i],y0=p[i+1],x1=p[i+2],y1=p[i+3];
+        const dx=Math.abs(x1-x0),dy=Math.abs(y1-y0); if(dx<.01&&dy<.01) continue;
+        if(dy<=.02*dx+.05) h.push({x0:Math.min(x0,x1),x1:Math.max(x0,x1),y:(y0+y1)/2,w});
+        else if(dx<=.02*dy+.05) v.push({y0:Math.min(y0,y1),y1:Math.max(y0,y1),x:(x0+x1)/2,w});
+        else if(dx>dy&&w>.8){ addBox([[x0,y0-w/2,x1,y1-w/2,x1,y1+w/2,x0,y0+w/2]],{path:true}); } } } }
+  function fill(){ // split into separate pieces, keep holes with their outline
+    const items=path.filter(s=>s.p.length>=6).map(s=>({s,b:boxOf([s.p])})).sort((a,b)=>(b.b.x1-b.b.x0)*(b.b.y1-b.b.y0)-(a.b.x1-a.b.x0)*(a.b.y1-a.b.y0));
+    const gs=[]; for(const it of items){ const g=gs.find(g=>it.b.x0>=g.b.x0-.01&&it.b.x1<=g.b.x1+.01&&it.b.y0>=g.b.y0-.01&&it.b.y1<=g.b.y1+.01&&items.length<40); if(g){g.polys.push(it.s.p);} else gs.push({b:it.b,polys:[it.s.p],curved:it.s.curved}); }
+    for(const g of gs) addBox(g.polys,{path:true,curved:g.curved}); }
+  const cache=new Map();
+  function outline(font,g){ const key=font.loadedName+'|'+g.fontChar; if(cache.has(key)) return cache.get(key);
+    let cmds=null; try{ cmds=page.commonObjs.get(font.loadedName+'_path_'+g.fontChar);}catch(e){}
+    let out=null;
+    if(Array.isArray(cmds)&&cmds.length){ out=[]; let m=[1,0,0,1,0,0],sv=[],cx=0,cy=0,cur=null;
+      for(const c of cmds){ const a=c.args||[];
+        if(c.cmd==='save')sv.push(m); else if(c.cmd==='restore'){m=sv.pop()||m;}
+        else if(c.cmd==='transform')m=mul(m,a); else if(c.cmd==='scale')m=mul(m,[typeof a[0]==='number'?a[0]:1,0,0,typeof a[1]==='number'?a[1]:1,0,0]);
+        else if(c.cmd==='translate')m=mul(m,[1,0,0,1,a[0],a[1]]);
+        else if(c.cmd==='moveTo'){cx=a[0];cy=a[1];cur=app(m,cx,cy);out.push(cur);}
+        else if(c.cmd==='lineTo'){cx=a[0];cy=a[1];if(cur)cur.push(...app(m,cx,cy));}
+        else if(c.cmd==='bezierCurveTo'){if(cur)bez(cur,m,cx,cy,...a);cx=a[4];cy=a[5];}
+        else if(c.cmd==='quadraticCurveTo'){if(cur)bez(cur,m,cx,cy,cx+2/3*(a[0]-cx),cy+2/3*(a[1]-cy),a[2]+2/3*(a[0]-a[2]),a[3]+2/3*(a[1]-a[3]),a[2],a[3]);cx=a[2];cy=a[3];} }
+      out=out.filter(p=>p.length>=6); }
+    cache.set(key,out); return out; }
+  function text(arr){ const f=st.font; if(!f) return; const fm=f.fontMatrix||[.001,0,0,.001,0,0]; let x=0;
+    for(const g of arr){ if(g===null||g===undefined) continue;
+      if(typeof g==='number'){ x-=g*st.size/1000; continue; }
+      const m=mul(mul(st.ctm,st.tm),[st.size*st.hs,0,0,st.size,st.x+x*st.hs,st.y+st.rise]);
+      const o=app(m,0,0), adv=g.width*fm[0]*st.size+st.cs+(g.isSpace?st.ws:0);
+      const e=app(mul(mul(st.ctm,st.tm),[1,0,0,1,st.x+(x+g.width*fm[0]*st.size)*st.hs,st.y+st.rise]),0,0);
+      const sc=Math.hypot(m[2],m[3]);
+      const gl={u:g.unicode||'',font:f.name||'',fk:f.loadedName,ck:g.fontChar,x:o[0],y:o[1],x1:e[0],size:sc}; 
+      const pl=outline(f,g);
+      if(pl&&pl.length){ gl.polys=pl.map(p=>{const q=new Array(p.length);for(let i=0;i<p.length;i+=2){const r=app(m,p[i],p[i+1]);q[i]=r[0];q[i+1]=r[1];}return q;}); gl.b=boxOf(gl.polys); }
+      glyphs.push(gl); x+=adv; }
+    st.x+=x*st.hs; }
+  const move=(a,b)=>{st.x=st.lx+=a;st.y=st.ly+=b;};
+  const F=ops.fnArray,A=ops.argsArray;
+  for(let i=0;i<F.length;i++){ const f=F[i],a=A[i];
+    switch(f){
+      case OPS.save: save(); break; case OPS.restore: restore(); break;
+      case OPS.transform: st.ctm=mul(st.ctm,a); break;
+      case OPS.paintFormXObjectBegin: save(); if(a&&a[0]) st.ctm=mul(st.ctm,a[0]); break;
+      case OPS.paintFormXObjectEnd: restore(); break;
+      case OPS.setLineWidth: st.lw=a[0]; break;
+      case OPS.setGState: for(const [k,val] of a[0]) { if(k==='LW')st.lw=val; if(k==='Font'){try{st.font=page.commonObjs.get(val[0]);st.size=val[1];}catch(e){}} } break;
+      case OPS.constructPath: build(a[0],a[1]); break;
+      case OPS.stroke: stroke(); path=[]; break;
+      case OPS.closeStroke: path.forEach(s=>s.closed=true); stroke(); path=[]; break;
+      case OPS.fill: case OPS.eoFill: fill(); path=[]; break;
+      case OPS.fillStroke: case OPS.eoFillStroke: fill(); path=[]; break;
+      case OPS.closeFillStroke: case OPS.closeEOFillStroke: fill(); path=[]; break;
+      case OPS.endPath: path=[]; break;
+      case OPS.beginText: st.tm=[1,0,0,1,0,0];st.x=st.y=st.lx=st.ly=0; break;
+      case OPS.setCharSpacing: st.cs=a[0]; break; case OPS.setWordSpacing: st.ws=a[0]; break;
+      case OPS.setHScale: st.hs=a[0]/100; break; case OPS.setLeading: st.lead=-a[0]; break;
+      case OPS.setTextRise: st.rise=a[0]; break;
+      case OPS.setFont: try{st.font=page.commonObjs.get(a[0]);}catch(e){st.font=null;} st.size=a[1]; break;
+      case OPS.moveText: move(a[0],a[1]); break; case OPS.setLeadingMoveText: st.lead=a[1]; move(a[0],a[1]); break;
+      case OPS.setTextMatrix: st.tm=a.length===1?a[0]:a.slice(); st.x=st.y=st.lx=st.ly=0; break;
+      case OPS.nextLine: move(0,st.lead); break;
+      case OPS.showText: text(a[0]); break;
+    } }
+  return {w:vp.width,h:vp.height,shapes,hl:h,vl:v,glyphs,images:F.filter(f=>f===OPS.paintImageXObject||f===OPS.paintImageMaskXObject||f===OPS.paintInlineImageXObject).length};
+}
+
+/* ---------- 2. staves ---------- */
+function staves(pg){
+  const H=pg.hl.slice(), V=pg.vl.slice(), rest=[];
+  for(const s of pg.shapes){ const w=s.b.x1-s.b.x0,h=s.b.y1-s.b.y0;
+    if(!s.stroke&&h<1.2&&w>h*3) H.push({x0:s.b.x0,x1:s.b.x1,y:(s.b.y0+s.b.y1)/2,w:h,s});
+    else if(!s.stroke&&w<4&&h>w*2.5) V.push({y0:s.b.y0,y1:s.b.y1,x:(s.b.x0+s.b.x1)/2,w,s});
+    else rest.push(s); }
+  // join pieces of the same line
+  const L=H.slice().sort((a,b)=>a.y-b.y||a.x0-b.x0), rows=[];
+  for(const l of L){ let r=null; for(let i=rows.length-1;i>=0&&l.y-rows[i].y<.35;i--){ if(Math.abs(rows[i].y-l.y)<.25){r=rows[i];break;} } if(!r) rows.push(r={y:l.y,seg:[]}); r.seg.push(l); }
+  const lines=[]; for(const r of rows){ r.seg.sort((a,b)=>a.x0-b.x0); let c=null; for(const s of r.seg){ if(c&&s.x0<=c.x1+2.5){ if(s.x1>c.x1)c.x1=s.x1; } else { c={x0:s.x0,x1:s.x1,y:r.y}; lines.push(c);} } }
+  const long=lines.filter(l=>l.x1-l.x0>50).sort((a,b)=>a.y-b.y), used=new Set(), out=[];
+  for(let i=0;i<long.length;i++){ if(used.has(i)) continue; const a=long[i]; let best=null;
+    for(let j=i+1;j<long.length&&long[j].y-a.y<16;j++){ const b=long[j]; if(used.has(j)||Math.abs(b.x0-a.x0)>3||Math.abs(b.x1-a.x1)>3) continue; const S=b.y-a.y; if(S<2) continue;
+      const set=[i,j]; let y=b.y; for(let k=j+1;k<long.length&&set.length<5;k++){ const c=long[k]; if(c.y-y>S*1.15) break; if(!used.has(k)&&Math.abs(c.y-y-S)<S*.1+.1&&Math.abs(c.x0-a.x0)<3&&Math.abs(c.x1-a.x1)<3){ set.push(k); y=c.y; } }
+      if(set.length===5){best=set;break;} }
+    if(best){ best.forEach(k=>used.add(k)); const ys=best.map(k=>long[k].y); out.push({x0:a.x0,x1:a.x1,ys,S:(ys[4]-ys[0])/4,top:ys[0],bot:ys[4]}); } }
+  out.sort((a,b)=>a.top-b.top||a.x0-b.x0);
+  return {staves:out,H,V,rest};
+}
+
+/* ---------- 3. symbol recognition ---------- */
+const MUSIC=/leland|bravura|emmentaler|feta|mscore|gootville|gonville|petaluma|maestro|opus|sonata|petrucci|engraver|helsinki|inkpen|musejazz|leipzig|sebastian|jazz|broadway|ash|academico|music|chaconne|reprise|norfolk|november|mus|noteperf|dorico/i;
+let T=null;
+function setTemplates(list){ T=list.map(t=>({c:t[0],w:t[1],h:t[2],dx:t[3],dy:t[4],m:unhex(t[5]),n:0,f:t[6]})); T.forEach(t=>t.n=t.m.reduce((a,b)=>a+b,0)); }
+let skipFont=null;
+function classify(polys,b,S){
+  const w=(b.x1-b.x0)/S,h=(b.y1-b.y0)/S; if(w<.15||h<.15||w>6||h>9) return null;
+  let m=null,best=null,bs=.0;
+  for(const t of T){ if(skipFont&&t.f===skipFont) continue; const dw=Math.max(0,Math.abs(w-t.w)-.06)/Math.max(.5,t.w), dh=Math.max(0,Math.abs(h-t.h)-.06)/Math.max(.5,t.h); if(dw>.3||dh>.3) continue;
+    if(!m) m=mask(polys,b); let a=0,u=0; const q=t.m; for(let i=0;i<m.length;i++){ if(m[i]&q[i])a++; if(m[i]|q[i])u++; }
+    const s=a/u-.45*(dw+dh); if(s>bs){bs=s;best=t;} }
+  return best&&bs>.5?{c:best.c,s:bs,t:best}:null;
+}
+
+/* ---------- 4. one page of symbols -> bars ---------- */
+const FIFTHS={'#':[6,3,0,4,1,5,2].map(n=>n), };  // not used directly; see keyOf
+const LET='CDEFGAB';
+const clefBase={G:30,F:18,C3:24,C4:22,G8:23};    // diatonic index (C0=0) of the bottom line: E4=30, G2=18, F3=24, D3=22
+function readPage(pg,state,opt){
+  const sv=staves(pg); if(!sv.staves.length) return {staves:0,bars:[],parts:1};
+  const ST=sv.staves, Ss=ST.map(s=>s.S).sort((a,b)=>a-b), S=Ss[Ss.length>>1];
+  // fonts: which ones hold music symbols
+  const fk={}; for(const g of pg.glyphs){ if(!g.b) continue; const k=g.fk; if(!fk[k]) fk[k]={name:g.font,music:MUSIC.test(g.font),seen:{}}; }
+  const memo={}; const cls=g=>{ const k=g.fk+'|'+g.ck+'|'+(g.size/S).toFixed(2); if(k in memo) return memo[k]; return memo[k]=classify(g.polys,g.b,S); };
+  for(const g of pg.glyphs){ if(!g.b) continue; const f=fk[g.fk]; if(f.music) continue; const c=cls(g); if(c&&(c.c==='gClef'||c.c==='fClef')&&c.s>.7) f.music=true; }
+  const sym=[], txt=[], curves=[], beams=[];
+  const near=(x,y)=>{ let b=null,bd=1e9; for(const s of ST){ if(x<s.x0-S*3||x>s.x1+S*3) continue; const d=y<s.top?s.top-y:y>s.bot?y-s.bot:0; if(d<bd){bd=d;b=s;} } return bd<9*S?b:null; };
+  const put=(c,b,o)=>{ const x=(b.x0+b.x1)/2,t=c.t,yo=o!==undefined?o:(b.y0+b.y1)/2+t.dy*S; const s=near(x,yo); if(!s) return; sym.push({c:c.c,s:c.s,x,y:yo,cy:(b.y0+b.y1)/2,b,st:s,p:(s.bot-yo)/(s.S/2)}); };
+  for(const g of pg.glyphs){ const f=g.b&&fk[g.fk]; if(f&&f.music){ const c=cls(g); if(c){ put(c,g.b,g.y-0===g.y&&/Clef|sharp|flat|natural|double/i.test(c.c)?(Math.abs(g.y-((g.b.y0+g.b.y1)/2+c.t.dy*S))<S*.6?g.y:undefined):undefined); if(/^ts|^tup/.test(c.c)) txt.push({u:c.c.slice(-1),x:(g.b.x0+g.b.x1)/2,y:(g.b.y0+g.b.y1)/2,x0:g.b.x0,x1:g.b.x1,size:g.size,music:true}); continue; } if(/[\uE000-\uF8FF]/.test(g.u)) continue; }
+    if(g.u.trim()) txt.push({u:g.u,x:(g.x+g.x1)/2,y:g.b?(g.b.y0+g.b.y1)/2:g.y-g.size*.35,x0:g.x,x1:g.x1,base:g.y,size:g.size,font:g.font}); }
+  for(const s of sv.rest){ const w=(s.b.x1-s.b.x0)/S,h=(s.b.y1-s.b.y0)/S;
+    if(s.stroke){ if(w>.8&&h<4) curves.push(s); continue; }
+    // beam: a slab of even thickness
+    if(w>.55&&s.polys.length===1){ const p=s.polys[0], at=f=>{ const x=s.b.x0+(s.b.x1-s.b.x0)*f; let a=1e9,z=-1e9; for(let i=0;i<p.length;i+=2){ const j=(i+2)%p.length; const xa=p[i],xb=p[j]; if((xa<=x)!==(xb<=x)){ const y=p[i+1]+(x-xa)/(xb-xa)*(p[j+1]-p[i+1]); if(y<a)a=y; if(y>z)z=y; } } return [a,z]; };
+      const q=[at(.12),at(.5),at(.88)], th=q.map(r=>(r[1]-r[0])/S), c=q.map(r=>(r[0]+r[1])/2);
+      if(Math.min(...th)>.25&&Math.max(...th)<.85&&Math.max(...th)-Math.min(...th)<.12&&Math.abs(c[1]-(c[0]+c[2])/2)<.1*S){ const sl=(c[2]-c[0])/(.76*(s.b.x1-s.b.x0)); beams.push({x0:s.b.x0,x1:s.b.x1,y:x=>c[1]+(x-(s.b.x0+s.b.x1)/2)*sl,th:th[1]}); const my=c[1]; if(w>1.45||sv.V.some(v=>v.y1-v.y0>S*1.5&&(Math.abs(v.x-s.b.x0)<S*.25||Math.abs(v.x-s.b.x1)<S*.25)&&my>v.y0-S*.5&&my<v.y1+S*.5)) continue; } }
+    const c=classify(s.polys,s.b,S); if(c&&c.s>.62&&!(/restRect/.test(c.c)&&w<.9)) { put(c,s.b); continue; }
+    if(s.curved&&w>.8) curves.push(s); }
+  for(const l of sv.H) if(l.w>S*.3&&l.x1-l.x0>S*.55) beams.push({x0:l.x0,x1:l.x1,y:()=>l.y,th:l.w/S});
+  const ledger=sv.H.filter(l=>{const w=(l.x1-l.x0)/S;return w>.5&&w<9&&l.w<S*.3;});
+  // vertical strokes; join pieces
+  const V=sv.V.filter(v=>v.y1-v.y0>S*1.2);
+  // group staves joined at the left by a line into systems
+  const sys=ST.map((s,i)=>i); for(const v of V) for(let i=0;i<ST.length;i++) for(let j=i+1;j<ST.length;j++) if(v.y0<=ST[i].top+S*.3&&v.y1>=ST[j].top-S*.3&&Math.abs(v.x-ST[i].x0)<S*1.5) { const a=sys[i],b=sys[j]; for(let k=0;k<sys.length;k++) if(sys[k]===b) sys[k]=a; }
+  const groups=[]; ST.forEach((s,i)=>{ let g=groups.find(g=>g.k===sys[i]); if(!g) groups.push(g={k:sys[i],s:[]}); g.s.push(s); });
+  const parts=Math.max(...groups.map(g=>g.s.length));
+  const bars=[], out={staves:ST.length,parts,bars,texts:txt,S,unknown:0,sys:[]};
+  for(const g of groups){ const s=g.s[Math.min(opt.part||0,g.s.length-1)]; readStaff(s); }
+  return out;
+
+  function readStaff(s){
+    const my=sym.filter(q=>q.st===s).sort((a,b)=>a.x-b.x), P=y=>(s.bot-y)/(s.S/2);
+    const isHead=q=>/^head/.test(q.c);
+    let heads=my.filter(isHead);
+    // small (grace / cue) heads and heads floating without ledger lines are not part of the line
+    const hw=heads.filter(q=>q.c==='headBlack'||q.c==='headHalf').map(q=>q.b.x1-q.b.x0).sort((a,b)=>a-b), med=hw[Math.floor(hw.length*.6)]||S*1.2;
+    heads=heads.filter(q=>{ if(q.b.x1-q.b.x0<med*.82) return false; q.p=Math.round(P(q.cy)); if(Math.abs(P(q.cy)-q.p)>.42) return false;
+      if(q.p<=-2||q.p>=10){ const y=q.p<0?s.bot+s.S:s.top-s.S; if(!ledger.some(l=>Math.abs(l.y-y)<S*.25&&l.x0<q.x+S*.35&&l.x1>q.x-S*.35)) return false; } return true; });
+    // stems
+    for(const q of heads){ let b=null; for(const v of V){ if(v.w>S*.35) continue; const d=Math.min(Math.abs(v.x-q.b.x0),Math.abs(v.x-q.b.x1)); if(d>S*.28) continue; if(q.cy<v.y0-S*.7||q.cy>v.y1+S*.7||v.y1-v.y0<S*1.5) continue; const e=Math.min(Math.abs(q.cy-v.y0),Math.abs(q.cy-v.y1)); if(!b||e<b.e) b={v,d,e}; } if(b&&q.c!=='headWhole') q.stem=b.v; }
+    // barlines
+    const lines=V.filter(v=>v.y0<=s.top+S*.2&&v.y1>=s.bot-S*.2&&v.x>s.x0+S&&v.x<s.x1+S*.5&&!heads.some(q=>q.stem===v||(q.stem&&Math.abs(q.stem.x-v.x)<S*.15&&q.stem.y0<v.y1&&q.stem.y1>v.y0)));
+    lines.sort((a,b)=>a.x-b.x); const bl=[]; for(const v of lines){ const L=bl[bl.length-1]; if(L&&v.x-L.x1<S*1.1){L.x1=v.x;L.n++;L.thick=L.thick||v.w>S*.3;} else bl.push({x0:v.x,x1:v.x,n:1,thick:v.w>S*.3}); }
+    const dots=my.filter(q=>q.c==='dot'), usedDots=new Set();
+    for(const L of bl){ const side=(a,b)=>{ const d=dots.filter(q=>q.x>a&&q.x<b&&Math.abs(P(q.cy)-4)<1.6&&Math.abs(P(q.cy)-4)>.5); if(d.some(q=>P(q.cy)>4)&&d.some(q=>P(q.cy)<4)){d.forEach(q=>usedDots.add(q));return true;} return false; };
+      if(L.n>1||L.thick){ L.end=side(L.x0-S*1.3,L.x0); L.start=side(L.x1,L.x1+S*1.3); } }
+    const clefs=my.filter(q=>/Clef/.test(q.c)&&q.p>-1&&q.p<9);
+    const rests=my.filter(q=>/^rest/.test(q.c)&&P(q.cy)>-1&&P(q.cy)<9);
+    const accs=my.filter(q=>/^(sharp|flat|natural|dsharp|dflat)$/.test(q.c)).map(q=>Object.assign(q,{p:Math.round(q.p)}));
+    const ts=my.filter(q=>/^ts/.test(q.c)&&P(q.cy)>0&&P(q.cy)<8), tcom=my.filter(q=>/^time(C|Cut)$/.test(q.c)&&Math.abs(P(q.cy)-4)<1.2);
+    if(!heads.length&&!rests.length&&!clefs.length) return;
+    // flags
+    const flags=my.filter(q=>/^flag/.test(q.c));
+    // chords: one event per stem / x position, highest note kept
+    const ev=[]; for(const q of heads.sort((a,b)=>a.x-b.x)){ const e=ev.find(e=>(q.stem&&e.stem===q.stem)||Math.abs(e.x-q.x)<S*.45); if(e){ e.chord=true; e.all.push(q); if(q.p>e.h.p){e.h=q;} if(q.stem&&!e.stem) e.stem=q.stem; } else ev.push({x:q.x,h:q,stem:q.stem,all:[q]}); }
+    const notes=[];
+    for(const e of ev){ const q=e.h; let b=4,warn=false;
+      if(q.c==='headWhole') b=1; else if(q.c==='headHalf') b=e.stem?2:1;
+      else { if(!e.stem) warn=true; else { const v=e.stem; let n=0; for(const m of beams){ if(m.x0-S*.3>v.x||m.x1+S*.3<v.x) continue; const y=m.y(v.x); if(y<v.y0-S*.5||y>v.y1+S*.5||Math.abs(y-q.cy)<S*.8) continue; n++; }
+        if(!n) for(const f of flags) if(Math.abs(f.b.x0-v.x)<S*.4&&f.cy>v.y0-S&&f.cy<v.y1+S*1.2) n=Math.max(n,+f.c.slice(4,5));
+        b=4<<Math.min(n,3); } }
+      notes.push({kind:'n',x:q.x,x0:Math.min(...e.all.map(a=>a.b.x0)),x1:Math.max(...e.all.map(a=>a.b.x1)),y:q.cy,p:q.p,b,h:q,stem:e.stem,warn,ys:e.all.map(a=>a.cy)}); }
+    for(const r of rests){ let b={restQ:4,rest8:8,rest16:16,rest32:32}[r.c]; if(r.c==='restRect') { const p=P(r.cy); if(p<3.4||p>6.4) continue; b=p>5?1:2; } notes.push({kind:'r',x:r.x,x0:r.b.x0,x1:r.b.x1,y:r.cy,b}); }
+    notes.sort((a,b)=>a.x-b.x);
+    // dots
+    for(const d of dots){ if(usedDots.has(d)||heads.some(q=>Math.abs(q.x-d.x)<S*.4&&Math.abs(q.cy-d.cy)<S*5)) continue; let b=null; for(const n of notes){ const dx=d.x-n.x1; if(dx<S*.05||dx>S*2.1) continue; const dy=n.kind==='n'?Math.min(...n.ys.map(y=>Math.abs(d.cy-y))):Math.abs(d.cy-n.y); if(dy>S*(n.kind==='r'?1:.75)) continue; if(!b||dx<b.dx) b={n,dx}; } if(b) (b.n.dl=b.n.dl||[]).push(d.x); }
+    for(const n of notes){ n.dots=0; if(n.dl){ n.dl.sort((a,b)=>a-b); n.dots=1; for(let i=1;i<n.dl.length;i++) if(n.dl[i]-n.dl[i-1]>S*.25) {n.dots=2;break;} } }
+    // accidentals
+    const loose=[]; for(const a of accs){ let b=null; for(const n of notes){ if(n.kind!=='n') continue; const gap=n.x0-a.b.x1; if(gap<-S*.1||gap>S*1.1) continue; if(n.p!==a.p) continue; if(!b||gap<b.gap) b={n,gap}; } a.near=b; loose.push(a); }
+    // header / key areas: tokens before the first note of a region
+    if(!clefs.length&&!state.clef) state.clef='G';
+    const edges=[s.x0,...bl.map(L=>(L.x0+L.x1)/2),s.x1+S], lineStart=bars.length; let ci=0; const sysId=state.sys++;
+    let pend=false;
+    for(let i=0;i+1<edges.length;i++){ const a=edges[i],z=edges[i+1]; if(z-a<S*.6) { if(i>0&&bl[i-1]&&bl[i-1].start) pend=true; continue; }
+      const N=notes.filter(n=>n.x>a&&n.x<z), first=N.length?N[0].x0:z;
+      while(ci<clefs.length&&clefs[ci].x<first){ setClef(clefs[ci]); ci++; }
+      let ka=loose.filter(q=>q.x>a&&q.x<first), hasClef=clefs.some(c=>c.x>a&&c.x<first);
+      // is the last sign glued to the first note?
+      const K=[]; for(const q of ka){ if(q.near&&q.near.n===N[0]&&q.near.gap<S*.7&&!(ka.length>1&&keyRun(ka)===ka.length&&q.near.gap>S*.55)) continue; if(/^(sharp|flat)$/.test(q.c)) K.push(q); else if(q.c==='natural') q.key=true; }
+      const n=keyRun(K); if(n>0){ K.slice(0,n).forEach(q=>q.key=true); state.key=K[0].c==='sharp'?n:-n; }
+      else if(hasClef&&i===0) state.key=ka.some(q=>q.key)?0:0; else if(ka.some(q=>q.key)) state.key=0;
+      const tt=ts.filter(q=>q.x>a&&q.x<first+S*.1); if(tt.length>=2){ const up=tt.filter(q=>P(q.cy)>4),dn=tt.filter(q=>P(q.cy)<4); const num=l=>+l.map(q=>q.c.slice(2)).join(''); const A=num(up),B=num(dn); if(A&&[1,2,4,8,16].includes(B)) state.time=[A,B]; }
+      const tc=tcom.find(q=>q.x>a&&q.x<first+S*.1); if(tc) state.time=tc.c==='timeC'?[4,4]:[2,2];
+      const startRep=pend||(i>0&&bl[i-1]&&bl[i-1].start); pend=false;
+      const mr=!N.length&&beams.find(m=>m.x0>a&&m.x1<z&&m.x1-m.x0>S*2&&Math.abs(P(m.y((m.x0+m.x1)/2))-4)<.8&&!V.some(v=>v.y1-v.y0>S*2.6&&v.x>m.x0-1&&v.x<m.x1+1&&!lines.includes(v)));
+      const rBar=N.length===1&&N[0].kind==='r'&&N[0].b===1;
+      if(!N.length&&!mr){ if(startRep) pend=true; continue; }
+      const base=()=>({time:state.time.slice(),key:state.key,clef:state.clef,notes:[],page:pg.no,x0:a,x1:z,y0:s.top,y1:s.bot,S,sys:sysId});
+      let count=1; if(mr||rBar){ const c=(a+z)/2, dg=txt.filter(t=>/^\d$/.test(t.u)&&Math.abs(t.x-(mr?(mr.x0+mr.x1)/2:N[0].x))<S*2.2&&t.y<s.top+S*.2&&t.y>s.top-S*4.5&&(t.music||(mr&&!txt.some(e=>e.u==='='&&Math.abs(e.y-t.y)<S*2&&Math.abs(e.x-t.x)<S*8)))).sort((p,q)=>p.x-q.x); const v=+dg.map(t=>t.u).join(''); if(v>1&&v<200) count=v; }
+      if(mr||rBar){ for(let k=0;k<count;k++){ const B=base(); B.notes.push({r:1,b:1,full:1,dots:0,x:(a+z)/2,y:(s.top+s.bot)/2}); if(k===0&&startRep)B.rs=1; if(k===count-1&&bl[i]&&bl[i].end)B.re=1; bars.push(B);} continue; }
+      const B=base(); if(startRep)B.rs=1; if(bl[i]&&bl[i].end)B.re=1;
+      let localClef=state.clef;
+      for(const n of N){ while(ci<clefs.length&&clefs[ci].x<n.x){ setClef(clefs[ci]); localClef=state.clef; ci++; }
+        const o={b:n.b,dots:n.dots,x:n.x,y:n.y,x0:n.x0,x1:n.x1}; if(n.warn)o.warn=1;
+        if(n.kind==='r') o.r=1; else { const d=clefBase[localClef]+n.p; o.s=LET[d%7]; o.o=Math.floor(d/7); o.p=n.p; const ac=loose.filter(q=>!q.key&&q.near&&q.near.n===n).sort((p,q)=>p.near.gap-q.near.gap)[0]; if(ac) o.acc={sharp:1,flat:-1,natural:0,dsharp:2,dflat:-2}[ac.c]; if(n.stem){o.sy0=n.stem.y0;o.sy1=n.stem.y1;} }
+        B.notes.push(o); }
+      tuplets(B,a,z); bars.push(B); }
+    // ties
+    const flat=[]; for(let i=lineStart;i<bars.length;i++) for(const n of bars[i].notes) flat.push(n);
+    const ends=curves.map(c=>{ const p=c.polys[0]; let l=0,r=0; for(let i=0;i<p.length;i+=2){ if(p[i]<p[l])l=i; if(p[i]>p[r])r=i; } return {lx:p[l],ly:p[l+1],rx:p[r],ry:p[r+1]}; }).filter(e=>e.lx>s.x0-S*2&&e.rx<s.x1+S*3&&e.ry>s.top-8*S&&e.ry<s.bot+8*S);
+    const okL=(e,n)=>Math.abs(e.lx-n.x)<S*1.5&&Math.abs(e.ly-n.y)<S*1.7, okR=(e,n)=>Math.abs(e.rx-n.x)<S*1.5&&Math.abs(e.ry-n.y)<S*1.7;
+    for(let i=0;i+1<flat.length;i++){ const a=flat[i],b=flat[i+1]; if(a.r||b.r||a.s!==b.s||a.o!==b.o||(b.acc!==undefined&&b.acc!==a.acc)) continue; if(ends.some(e=>okL(e,a)&&okR(e,b))) a.tie=1; }
+    const f0=flat[0],f1=flat[flat.length-1];
+    if(f0&&!f0.r&&state.open&&state.open.s===f0.s&&state.open.o===f0.o&&f0.acc===undefined&&ends.some(e=>okR(e,f0)&&e.lx<f0.x-S*.5)) state.open.tie=1;
+    state.open=null; if(f1&&!f1.r&&ends.some(e=>okL(e,f1)&&e.rx>f1.x1+S*.3)) state.open=f1;
+    // first / second endings
+    const vt=txt.filter(t=>t.u[0]==='1'||t.u[0]==='2').filter(t=>t.y<s.top-S*.3&&t.y>s.top-S*8);
+    for(const t of vt){ if(txt.some(q=>q!==t&&/\d/.test(q.u)&&Math.abs(q.y-t.y)<S&&Math.abs(q.x-t.x)<S*1.6)) continue;
+      const l=sv.H.find(h=>h.y<t.y&&h.y>t.y-S*2.6&&h.x0<=t.x0+S*.4&&h.x0>t.x0-S*2&&h.x1-h.x0>S*3); if(!l) continue;
+      for(let i=lineStart;i<bars.length;i++){ const c=(Math.max(bars[i].x0,l.x0)+Math.min(bars[i].x1,l.x1))/2,ov=Math.min(bars[i].x1,l.x1)-Math.max(bars[i].x0,l.x0); if(ov>(bars[i].x1-bars[i].x0)*.5) bars[i].volta=+t.u[0]; } }
+    const r=v=>Math.round(v*10)/10, lim=s.bot+S*11, obs=[]; const ob=b=>{ if(b.y1>s.bot+S*.3&&b.y0<lim&&b.x1-b.x0<(s.x1-s.x0)*.8) obs.push([r(b.x0),r(b.y0),r(b.x1),r(b.y1)]); };
+    pg.glyphs.forEach(g=>{ if(g.b) ob(g.b); else if(g.u.trim()) ob({x0:g.x,x1:g.x1,y0:g.y-g.size*.7,y1:g.y+g.size*.2}); }); pg.shapes.forEach(q=>ob(q.b)); pg.vl.forEach(v=>{ if(v.y1-v.y0<S*9) ob({x0:v.x-.3,x1:v.x+.3,y0:v.y0,y1:v.y1}); }); ledger.forEach(l=>ob({x0:l.x0,x1:l.x1,y0:l.y-.2,y1:l.y+.2}));
+    out.sys.push({id:sysId,page:pg.no,x0:s.x0,x1:s.x1,top:s.top,bot:s.bot,S,obs});
+  }
+  function setClef(q){ state.clef=q.c==='gClef'?'G':q.c==='fClef'?'F':(q.p>5?'C4':'C3'); }
+  function keyRun(K){ if(!K.length) return 0; const t=K[0].c; if(t!=='sharp'&&t!=='flat') return 0; const order=t==='sharp'?'FCGDAEB':'BEADGCF'; let n=0; for(const q of K){ if(q.c!==t||n>6) break; if(LET[(clefBase[state.clef]+q.p)%7]!==order[n]) break; n++; } return n; }
+  function tuplets(B,a,z){ const L=B.time[0]*96/B.time[1]; const len=n=>{let d=96/n.b;return d*(2-Math.pow(.5,n.dots));};
+    const total=()=>B.notes.reduce((t,n)=>t+len(n)*(n.t?2/3:1),0); if(total()<=L+.01) return;
+    const dg=txt.filter(t=>t.u==='3'&&t.x>a&&t.x<z&&t.y>B.y0-S*8&&t.y<B.y1+S*8&&!txt.some(q=>q!==t&&/[\d.=]/.test(q.u)&&Math.abs(q.y-t.y)<S*.8&&Math.abs(q.x-t.x)<S*1.3)).sort((p,q)=>p.x-q.x);
+    for(const t of dg){ let best=null; for(let i=0;i<B.notes.length;i++){ if(B.notes[i].t) continue; let sum=0; for(let j=i;j<B.notes.length&&j<i+6;j++){ if(B.notes[j].t) break; sum+=len(B.notes[j]); if(j>i&&[18,36,72,144].includes(sum)){ const c=(B.notes[i].x+B.notes[j].x)/2, d=Math.abs(c-t.x)+(j-i===2?0:S*.4); if(Math.abs(c-t.x)<S*1.6&&(!best||d<best.d)) best={i,j,d}; } } }
+      if(best){ for(let k=best.i;k<=best.j;k++) B.notes[k].t=1; } if(total()<=L+.01) break; } }
+}
+
+/* ---------- 5. whole document ---------- */
+function lines(txt){ const L=[]; for(const t of txt.filter(t=>!t.music).slice().sort((a,b)=>a.base-b.base||a.x0-b.x0)){ let l=L.find(l=>Math.abs(l.y-t.base)<1.5&&Math.abs(l.size-t.size)<1); if(!l) L.push(l={y:t.base,size:t.size,g:[]}); l.g.push(t); }
+  return L.map(l=>{ l.g.sort((a,b)=>a.x0-b.x0); let s='',px=null; for(const g of l.g){ if(px!==null&&g.x0-px>l.size*.17) s+=' '; s+=g.u; px=g.x1; } return {y:l.y,size:l.size,x:l.g[0].x0,s:s.replace(/\s+/g,' ').trim()}; }); }
+async function readPdf(doc,OPS,opt={}){
+  const state={clef:null,key:0,time:[4,4],sys:0,open:null}; const song={title:'',tempo:null,bars:[],sys:[],pages:[],parts:1,notes:[]}; let anyGlyph=0,images=0,text='';
+  for(let i=1;i<=doc.numPages;i++){ if(opt.progress) opt.progress(i,doc.numPages); const page=await doc.getPage(i), pg=await extract(page,OPS); pg.no=i-1; anyGlyph+=pg.glyphs.length; images+=pg.images; song.pages.push({w:pg.w,h:pg.h});
+    const r=readPage(pg,state,opt); song.bars.push(...r.bars); if(r.sys) song.sys.push(...r.sys); song.parts=Math.max(song.parts,r.parts||1);
+    if(i===1&&r.texts){ const top=Math.min(...(r.sys||[]).map(s=>s.top),1e9), ls=lines(r.texts); const h=ls.filter(l=>l.y<top&&/[A-Za-z]{2}/.test(l.s)).sort((a,b)=>b.size-a.size); if(h[0]) song.title=h[0].s; text+=ls.map(l=>l.s).join('\n'); const m=ls.map(l=>l.s.match(/=\s*(?:c\.?\s*)?(\d{2,3})\b/)).find(Boolean); if(m) song.tempo=+m[1]; }
+    else if(r.texts) text+='\n'+lines(r.texts).map(l=>l.s).join('\n'); }
+  song.inst=/tromb[^\n]*valve|valve[^\n]*tromb/i.test(text)?'valve':/trombon|posaune/i.test(text)?'trombone':/tuba|sousa|\bbass\b/i.test(text)?'tuba':/trumpet|cornet|flugel/i.test(text)?'trumpet':null;
+  song.transposed=/(trumpet|cornet|flugel|trombone|tuba|bass)[^\n]{0,8}(in )?b\s?[♭b]|b\s?[♭b] (trumpet|cornet)/i.test(text);
+  if(/D\.?\s?[CS]\.|[Cc]oda|dal segno|da capo/i.test(text)) song.notes.push('jump');
+  song.scan=!song.bars.length&&images>0; song.empty=!song.bars.length; return song;
+}
+root.Reader={readPdf,extract,readPage,staves,classify,setTemplates,mask,hex,boxOf,G,skip:f=>{skipFont=f;}};
+})(typeof window!=='undefined'?window:globalThis);
