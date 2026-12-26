@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Brass Play-Along</title>
-<meta name="claude:search" content="Brass Play-Along is a practice app for trumpet, cornet, slide trombone, valve trombone and tuba. A player opens a PDF or MusicXML part, checks the notes it found, then watches the slide or valves move in time while the music plays. It adds fingerings under the notes and saves a fingered PDF. White sheet music above a deep teal stage with a brass instrument.">
+<meta name="claude:search" content="Brass Play-Along is a practice app for cornet, trumpet, tenor horn, baritone, euphonium, trombone and bass. A player opens a PDF or MusicXML part, checks the notes it found, then watches the slide or valves move in time while the music plays. It adds fingerings under the notes and saves a fingered PDF. White sheet music above a deep teal stage with a brass instrument.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Besley:wght@600;800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
@@ -65,6 +65,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 .scale text{font:700 14px Figtree,sans-serif;fill:#e6f4f6}
 .scale circle{fill:none}
 .pos.on circle{fill:var(--gold)}.pos.on text{fill:#2a1c00}
+.keys [hidden]{display:none}
 .keys{display:flex;justify-content:center;gap:16px;margin-top:8px}
 .keys span{width:46px;height:46px;border-radius:50%;border:2.500px solid #cfe6ea;display:grid;place-items:center;font-weight:700;font-size:20px}
 .keys .on{background:var(--gold);border-color:var(--gold);color:#2a1c00}
@@ -160,17 +161,19 @@ dialog .end button{font-weight:600}
 #credit{font-size:13px;margin:0}
 </style>
 <dialog id="openDlg"><h2>Open a score</h2>
-  <div id="drop"><input id="file" type="file" accept=".pdf,.musicxml,.xml,.mxl,application/pdf"><label for="file" class="main">Choose PDF or MusicXML</label><p>One instrument's part, saved from MuseScore, Sibelius, Finale or similar. Photos and scans can't be read yet.</p></div>
+  <div id="drop"><input id="file" type="file" accept=".pdf,.musicxml,.xml,.mxl,application/pdf"><label for="file" class="main">Choose PDF or MusicXML</label><p>A single part, a full band score, or a score with all its parts, saved from MuseScore, Sibelius, Finale or similar. Photos and scans can't be read yet.</p></div>
   <p id="err" role="alert" hidden></p><ul id="lib"></ul>
   <p id="credit">Scores stay on this device. Brass recordings: tonejs-instruments. Music symbols: Bravura (SIL OFL).</p>
   <div class="end"><button data-close>Close</button></div></dialog>
 <dialog id="setupDlg"><h2>Setup</h2>
+  <div class="row" id="partRow" hidden><label for="part">Part to play</label><select id="part"></select></div>
   <div class="row"><label for="inst">Instrument</label><select id="inst"></select></div>
-  <div class="row"><label for="written">Fingering system</label><select id="written"><option value="C">Printed C = open (F = 1)</option><option value="con">Concert pitch, B♭ = open (F = open)</option></select><small id="writtenNote"></small></div>
+  <p id="chart"></p>
+  <div class="row" id="srcRow"><label for="src">The printed part is</label><select id="src"></select><small id="srcNote"></small></div>
+  <div class="row" id="readRow"><label for="read">Show the music in</label><select id="read"><option value="auto">The clef it is printed in</option><option value="G">Treble clef, C open (brass band)</option><option value="F">Bass clef, concert pitch (military band)</option></select></div>
   <div class="row"><label for="oct">Octave</label><select id="oct"><option value="auto">Automatic, to suit the instrument</option><option value="0">As printed</option><option value="1">One octave higher</option><option value="-1">One octave lower</option><option value="-2">Two octaves lower</option></select><small id="octNote"></small></div>
-  <label class="tick" id="m8row"><input type="checkbox" id="match8"><span>Finger as the part an octave higher. Use this when a lower part doubles the cornet, so both show the same numbers.</span></label>
   <label class="tick"><input type="checkbox" id="follow"><span>Follow the markings: dynamics, accents, slurs, fermatas and tempo changes. Turn this off to practise at an even volume and speed.</span></label>
-  <div class="row" id="partRow" hidden><label for="part">Line to read</label><select id="part"></select><small>This score has several lines joined together.</small></div>
+  <div class="row" id="voiceRow"><label for="voice">Where the line divides</label><select id="voice"><option value="hi">Play the upper notes</option><option value="lo">Play the lower notes</option></select></div>
   <div class="row"><label for="bpm">Full-speed tempo (quarter notes a minute)</label><select id="bpm"></select></div>
   <div class="end"><button data-close class="main">Done</button></div></dialog>
 <div id="toast" role="status" hidden></div>

@@ -14,12 +14,21 @@ To run it on a computer: `python3 -m http.server`, then open `http://localhost:8
 
 Read from the PDF or MusicXML, shown on screen and followed in playback: dynamics, hairpins, cresc./dim., accents, marcato, staccato, tenuto, slurs, fermatas, breath marks, rit./accel./a tempo, metronome changes, repeats, endings, D.C., D.S., Fine and Coda.
 
-## Fingering systems
+## Scores
 
-| System | Open | F | Use for |
-|---|---|---|---|
-| Printed C = open (default for valves) | C, G | 1 | Parts written for B♭ instruments |
-| Concert pitch | B♭, F | open | Parts written in concert pitch |
+A PDF can hold one part, a full band score, or a score followed by every player's part. The app lists the parts it finds and reads the one you choose. It handles divided parts (upper or lower notes), tuplets, grace notes, trills, 8va, clef and key changes, and multi-bar rests.
+
+## Fingerings
+
+Worked out from the sounding pitch, following the British band standard:
+
+| Printed in | Instruments | Open notes |
+|---|---|---|
+| Treble clef | every valved instrument, B♭ or E♭ | C and G (F is 1) |
+| Bass clef, concert pitch | B♭ instruments | B♭ and F |
+| Bass clef, concert pitch | E♭ bass | E♭ and B♭ |
+
+A 4th valve is used only for notes below the 3-valve range on euphonium and basses. Slide trombone uses the standard positions.
 
 ## Files
 

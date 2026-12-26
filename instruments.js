@@ -34,11 +34,11 @@ const art={
   <path d="M112 12C146 26 160 46 164.500 92L188.500 92C192 46 206 26 240 12Z" fill="url(#gc)" stroke="#4d2f08" stroke-width="1.300"/><path d="M127 17C154 31 166 52 169 96V126C169 142 180 155 200 157" fill="none" stroke="#fff6d2" stroke-width="3" stroke-linecap="round" opacity=".7"/>
   <ellipse cx="176" cy="12" rx="64" ry="8.500" fill="url(#gr)" stroke="#ffe08a" stroke-width="2.400"/>
   ${tube('M186 142H262A8 8 0 0 0 262 126H240M186 128H176A8 8 0 0 0 176 144H200',5)}${tube('M250 78C262 78 262 44 280 44H306',6,'s')}<g transform="translate(324 44) scale(-1 1)">${mouth(0,0)}</g>${pistons(200,22,74,138,17)}</g></svg>`; } };
-function mount(el,inst){ el.innerHTML=art[inst](); el.dataset.inst=inst; const kind=Music.INST[inst].kind, bar=document.createElement('div');
+function mount(el,inst){ const I=Music.INST[inst]; el.innerHTML=art[I.art](); el.dataset.inst=I.art; const kind=I.kind, bar=document.createElement('div');
   if(kind==='slide') bar.innerHTML=`<svg class="scale" viewBox="0 0 424 46" aria-hidden="true"><path d="M${X1} 12H${X1+6*STEP}" class="rule"/>${[1,2,3,4,5,6,7].map(p=>`<g class="pos" data-p="${p}" transform="translate(${X1+(p-1)*STEP} 0)"><path d="M0 5V19" class="rule"/><circle cy="32" r="10.500"/><text y="37" text-anchor="middle">${p}</text></g>`).join('')}</svg>`;
-  else bar.innerHTML=`<div class="keys">${[1,2,3].map(v=>`<span data-v="${v}">${v}</span>`).join('')}</div>`;
+  else bar.innerHTML=`<div class="keys">${(I.four?[1,2,3,4]:[1,2,3]).map(v=>`<span data-v="${v}"${v===4?' class="v4" hidden':''}>${v}</span>`).join('')}</div>`;
   el.append(bar.firstElementChild);
   let shown=null; return {kind,set(f,ms=90){ if(f===shown) return; shown=f; if(kind==='slide'){ const p=+f||0; const g=el.querySelector('.slide'); if(p){ g.style.transitionDuration=ms+'ms'; g.style.transform=`translateX(${(p-1)*STEP}px)`; } el.querySelectorAll('.pos').forEach(x=>x.classList.toggle('on',+x.dataset.p===p)); }
-    else { const on=f===null||f===undefined?'':f; el.querySelectorAll('.pis,.keys span').forEach(x=>x.classList.toggle('on',on.includes(x.dataset.v))); el.classList.toggle('open',f==='0'); } } }; }
+    else { const on=f===null||f===undefined?'':f; el.querySelectorAll('.pis,.keys span').forEach(x=>x.classList.toggle('on',on.includes(x.dataset.v))); const q=el.querySelector('.v4'); if(q&&on.includes('4')) q.hidden=false; el.classList.toggle('open',f==='0'); } } }; }
 root.Instrument={mount};
 })(window);
