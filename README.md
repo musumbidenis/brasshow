@@ -4,13 +4,9 @@ Open a PDF part for trumpet/cornet, slide trombone, valve trombone or tuba. The 
 
 It runs entirely in the browser. There is no build step and no server, and scores stay on the user's device.
 
-## Put it online with GitHub Pages
+## Live site
 
-1. Settings > Pages
-2. Source: Deploy from a branch
-3. Branch: `main`, folder `/ (root)`, then Save
-
-The address will be `https://musumbidenis.github.io/brasshow/`.
+https://brasshow.pages.dev (Cloudflare Pages). Every push to `main` goes live by itself.
 
 To run it on a computer: `python3 -m http.server`, then open `http://localhost:8000`.
 
