@@ -47,6 +47,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 .mus text{font-family:Figtree,system-ui,sans-serif;font-weight:700}
 .mus .fg{fill:#6e4500}
 .mus .cur{fill:var(--gold)}
+.mus text{white-space:pre}
 .mus .lp{fill:#f5bb3530}
 #stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(8px,3vw,48px);padding:6px 14px;position:relative;background:radial-gradient(ellipse at 45% 35%,#17707c 0,var(--stage) 62%)}
 #stage{container-type:size}
@@ -168,6 +169,7 @@ dialog .end button{font-weight:600}
   <div class="row"><label for="written">Fingering system</label><select id="written"><option value="C">Printed C = open (F = 1)</option><option value="con">Concert pitch, B♭ = open (F = open)</option></select><small id="writtenNote"></small></div>
   <div class="row"><label for="oct">Octave</label><select id="oct"><option value="auto">Automatic, to suit the instrument</option><option value="0">As printed</option><option value="1">One octave higher</option><option value="-1">One octave lower</option><option value="-2">Two octaves lower</option></select><small id="octNote"></small></div>
   <label class="tick" id="m8row"><input type="checkbox" id="match8"><span>Finger as the part an octave higher. Use this when a lower part doubles the cornet, so both show the same numbers.</span></label>
+  <label class="tick"><input type="checkbox" id="follow"><span>Follow the markings: dynamics, accents, slurs, fermatas and tempo changes. Turn this off to practise at an even volume and speed.</span></label>
   <div class="row" id="partRow" hidden><label for="part">Line to read</label><select id="part"></select><small>This score has several lines joined together.</small></div>
   <div class="row"><label for="bpm">Full-speed tempo (quarter notes a minute)</label><select id="bpm"></select></div>
   <div class="end"><button data-close class="main">Done</button></div></dialog>

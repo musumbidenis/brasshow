@@ -34,7 +34,7 @@ const unhex = s => { const m=new Uint8Array(s.length*4); for(let i=0;i<s.length;
 /* ---------- 1. drawing commands -> shapes ---------- */
 async function extract(page, OPS) {
   const vp = page.getViewport({scale:1}), ops = await page.getOperatorList();
-  const shapes=[], h=[], v=[], glyphs=[];
+  const shapes=[], h=[], v=[], glyphs=[], diag=[];
   let st={ctm:vp.transform.slice(), lw:1, font:null, size:1, tm:[1,0,0,1,0,0], x:0,y:0,lx:0,ly:0, lead:0, cs:0, ws:0, hs:1, rise:0};
   const stack=[]; let path=[];
   const save=()=>stack.push(Object.assign({},st)), restore=()=>{ if(stack.length) st=stack.pop(); };
@@ -54,7 +54,8 @@ async function extract(page, OPS) {
     for(const s of path){ const p=s.p.slice(); if(s.closed) p.push(p[0],p[1]); if(s.curved) { if(p.length>4) addBox([p],{stroke:true,curved:true}); continue; }
       for(let i=0;i+3<p.length;i+=2){ const x0=p[i],y0=p[i+1],x1=p[i+2],y1=p[i+3];
         const dx=Math.abs(x1-x0),dy=Math.abs(y1-y0); if(dx<.01&&dy<.01) continue;
-        if(dy<=.02*dx+.05) h.push({x0:Math.min(x0,x1),x1:Math.max(x0,x1),y:(y0+y1)/2,w});
+        if(dx>8&&dy>.12&&dy<dx*.6&&w<1.6) diag.push(x0<x1?{x0,y0,x1,y1}:{x0:x1,y0:y1,x1:x0,y1:y0});
+        else if(dy<=.02*dx+.05) h.push({x0:Math.min(x0,x1),x1:Math.max(x0,x1),y:(y0+y1)/2,w});
         else if(dx<=.02*dy+.05) v.push({y0:Math.min(y0,y1),y1:Math.max(y0,y1),x:(x0+x1)/2,w});
         else if(dx>dy&&w>.8){ addBox([[x0,y0-w/2,x1,y1-w/2,x1,y1+w/2,x0,y0+w/2]],{path:true}); } } } }
   function fill(){ // split into separate pieces, keep holes with their outline
@@ -115,7 +116,7 @@ async function extract(page, OPS) {
       case OPS.nextLine: move(0,st.lead); break;
       case OPS.showText: text(a[0]); break;
     } }
-  return {w:vp.width,h:vp.height,shapes,hl:h,vl:v,glyphs,images:F.filter(f=>f===OPS.paintImageXObject||f===OPS.paintImageMaskXObject||f===OPS.paintInlineImageXObject).length};
+  return {w:vp.width,h:vp.height,shapes,hl:h,vl:v,glyphs,diag,images:F.filter(f=>f===OPS.paintImageXObject||f===OPS.paintImageMaskXObject||f===OPS.paintInlineImageXObject).length};
 }
 
 /* ---------- 2. staves ---------- */
@@ -145,7 +146,7 @@ let T=null;
 function setTemplates(list){ T=list.map(t=>({c:t[0],w:t[1],h:t[2],dx:t[3],dy:t[4],m:unhex(t[5]),n:0,f:t[6]})); T.forEach(t=>t.n=t.m.reduce((a,b)=>a+b,0)); }
 let skipFont=null;
 function classify(polys,b,S){
-  const w=(b.x1-b.x0)/S,h=(b.y1-b.y0)/S; if(w<.15||h<.15||w>6||h>9) return null;
+  const w=(b.x1-b.x0)/S,h=(b.y1-b.y0)/S; if(w<.15||h<.08||w>6||h>9) return null;
   let m=null,best=null,bs=.0;
   for(const t of T){ if(skipFont&&t.f===skipFont) continue; const dw=Math.max(0,Math.abs(w-t.w)-.06)/Math.max(.5,t.w), dh=Math.max(0,Math.abs(h-t.h)-.06)/Math.max(.5,t.h); if(dw>.3||dh>.3) continue;
     if(!m) m=mask(polys,b); let a=0,u=0; const q=t.m; for(let i=0;i<m.length;i++){ if(m[i]&q[i])a++; if(m[i]|q[i])u++; }
@@ -156,6 +157,15 @@ function classify(polys,b,S){
 /* ---------- 4. one page of symbols -> bars ---------- */
 const FIFTHS={'#':[6,3,0,4,1,5,2].map(n=>n), };  // not used directly; see keyOf
 const LET='CDEFGAB';
+/* standard (SMuFL) code points of expression marks; other fonts are matched by shape */
+const CODE={}; [[0xE520,'p m f r s z'],[0xE527,'pppppp ppppp pppp ppp pp mp mf pf ff fff ffff fffff ffffff fp fz sf sfp sfpp sfz sfzp sffz'],[0xE4A0,'accent accent stac stac ten ten stac stac stac stac stac stac marc marc marc+stac marc+stac accent+stac accent+stac ten+stac ten+stac ten+accent ten+accent'],[0xE4C0,'fermata fermata fermata fermata fermata fermata fermata fermata fermata fermata'],[0xE4CE,'breath breath breath caesura caesura caesura caesura'],[0xE047,'segno coda']].forEach(([c,l])=>l.split(' ').forEach((n,i)=>CODE[c+i]=n));
+const DYN=/^(p{1,6}|f{1,6}|mp|mf|pf|fp|fz|sf|sfp|sfpp|sfz|sfzp|sffz|rf|rfz)$/;
+const WORDS=[[/\b(poco a poco )?(cresc(endo)?)\b\.?/i,'<'],[/\b(poco a poco )?(decresc(endo)?|dim(inuendo)?)\b\.?/i,'>'],[/\b(ritard(ando)?|rit|rall(entando)?|riten(uto)?|slower|slowing)\b\.?/i,'rit'],[/\b(accel(erando)?|string(endo)?|faster)\b\.?/i,'accel'],[/\ba tempo\b|\btempo (primo|I)\b/i,'atempo'],[/\bD\.? ?C\.?|\bda capo\b/i,'DC'],[/\bD\.? ?S\.?|\bdal segno\b/i,'DS'],[/\bto coda\b/i,'tocoda'],[/\bfine\b/i,'fine'],[/\bcoda\b/i,'coda'],[/\blegato\b/i,'legato'],[/\bstacc(ato)?\b\.?/i,'stacc']];
+/* written words and metronome marks, with their place on the page */
+function marks(txt,glyphs,S){ const out=[]; for(const l of lines(txt)){ if(!l.x1) continue; let t=l.s; const cut=(m,k)=>{ const a=m.index,z=a+m[0].length-1; out.push({k,x0:l.at[a],x1:l.end[z],y:l.y-l.size*.3,size:l.size,s:l.s}); t=t.slice(0,a)+'#'.repeat(m[0].length)+t.slice(z+1); };
+    for(const [re,k] of WORDS){ const m=t.match(re); if(!m) continue; if(k==='DC'||k==='DS'){ cut(m,k); const o=out[out.length-1]; o.al=/al fine/i.test(l.s)?'fine':/coda/i.test(l.s)?'coda':/fine/i.test(l.s)?'fine':null; t=t.replace(/(al |e poi (la )?)?(fine|coda)/ig,x=>'#'.repeat(x.length)); o.x1=l.x1; } else cut(m,k); }
+    const q=/=\s*(?:c(?:a|irca)?\.?\s*)?(\d{2,3})(?!\d)/g; let m; while((m=q.exec(l.s))){ const ex=l.at[m.index]; let u=1; for(const g of glyphs){ if(g.x>ex-l.size*2.6&&g.x<ex-.1&&Math.abs(g.y-l.y)<l.size){ const c=g.u.codePointAt(0); if(c===0xECA3||c===0xE1D3)u*=2; else if(c===0xECA7||c===0xE1D7)u*=.5; else if(c===0xECB7||c===0xE1E7)u*=1.5; } } const bpm=Math.round(+m[1]*u); if(bpm>=20&&bpm<=320) out.push({k:'q',v:bpm,x0:ex-l.size*1.6,x1:l.end[m.index],y:l.y-l.size*.3,size:l.size}); } }
+  return out; }
 const clefBase={G:30,F:18,C3:24,C4:22,G8:23};    // diatonic index (C0=0) of the bottom line: E4=30, G2=18, F3=24, D3=22
 function readPage(pg,state,opt){
   const sv=staves(pg); if(!sv.staves.length) return {staves:0,bars:[],parts:1};
@@ -167,7 +177,7 @@ function readPage(pg,state,opt){
   const sym=[], txt=[], curves=[], beams=[];
   const near=(x,y)=>{ let b=null,bd=1e9; for(const s of ST){ if(x<s.x0-S*3||x>s.x1+S*3) continue; const d=y<s.top?s.top-y:y>s.bot?y-s.bot:0; if(d<bd){bd=d;b=s;} } return bd<9*S?b:null; };
   const put=(c,b,o)=>{ const x=(b.x0+b.x1)/2,t=c.t,yo=o!==undefined?o:(b.y0+b.y1)/2+t.dy*S; const s=near(x,yo); if(!s) return; sym.push({c:c.c,s:c.s,x,y:yo,cy:(b.y0+b.y1)/2,b,st:s,p:(s.bot-yo)/(s.S/2)}); };
-  for(const g of pg.glyphs){ const f=g.b&&fk[g.fk]; if(f&&f.music){ const c=cls(g); if(c){ put(c,g.b,g.y-0===g.y&&/Clef|sharp|flat|natural|double/i.test(c.c)?(Math.abs(g.y-((g.b.y0+g.b.y1)/2+c.t.dy*S))<S*.6?g.y:undefined):undefined); if(/^ts|^tup/.test(c.c)) txt.push({u:c.c.slice(-1),x:(g.b.x0+g.b.x1)/2,y:(g.b.y0+g.b.y1)/2,x0:g.b.x0,x1:g.b.x1,size:g.size,music:true}); continue; } if(/[\uE000-\uF8FF]/.test(g.u)) continue; }
+  for(const g of pg.glyphs){ const f=g.b&&fk[g.fk]; if(f&&f.music){ const k=CODE[g.u.codePointAt(0)]; const c=k&&/[\uE000-\uF8FF]/.test(g.u)?{c:'x'+k,s:1,t:{dy:0}}:cls(g); if(c){ put(c,g.b,g.y-0===g.y&&/Clef|sharp|flat|natural|double/i.test(c.c)?(Math.abs(g.y-((g.b.y0+g.b.y1)/2+c.t.dy*S))<S*.6?g.y:undefined):undefined); if(/^ts|^tup/.test(c.c)) txt.push({u:c.c.slice(-1),x:(g.b.x0+g.b.x1)/2,y:(g.b.y0+g.b.y1)/2,x0:g.b.x0,x1:g.b.x1,size:g.size,music:true}); continue; } if(/[\uE000-\uF8FF]/.test(g.u)) continue; }
     if(g.u.trim()) txt.push({u:g.u,x:(g.x+g.x1)/2,y:g.b?(g.b.y0+g.b.y1)/2:g.y-g.size*.35,x0:g.x,x1:g.x1,base:g.y,size:g.size,font:g.font}); }
   for(const s of sv.rest){ const w=(s.b.x1-s.b.x0)/S,h=(s.b.y1-s.b.y0)/S;
     if(s.stroke){ if(w>.8&&h<4) curves.push(s); continue; }
@@ -178,6 +188,14 @@ function readPage(pg,state,opt){
     const c=classify(s.polys,s.b,S); if(c&&c.s>.62&&!(/restRect/.test(c.c)&&w<.9)) { put(c,s.b); continue; }
     if(s.curved&&w>.8) curves.push(s); }
   for(const l of sv.H) if(l.w>S*.3&&l.x1-l.x0>S*.55) beams.push({x0:l.x0,x1:l.x1,y:()=>l.y,th:l.w/S});
+  /* hairpins: two slanted lines that meet, or nearly meet, at one end */
+  const hair=[], D=pg.diag.slice().sort((a,b)=>a.x0-b.x0); D.forEach((a,i)=>{ if(a.used) return; for(let j=i+1;j<D.length;j++){ const b=D[j]; if(b.used||Math.abs(a.x0-b.x0)>S*.6||Math.abs(a.x1-b.x1)>S*.6) continue; const g0=Math.abs(a.y0-b.y0)/S,g1=Math.abs(a.y1-b.y1)/S; if(Math.max(g0,g1)>3.2||Math.max(g0,g1)<.3||Math.abs(g0-g1)<.2) continue; a.used=b.used=1; hair.push({x0:a.x0,x1:a.x1,y:(a.y0+b.y0+a.y1+b.y1)/4,t:g1>g0?'<':'>'}); break; } });
+  const words=marks(txt,pg.glyphs,S);
+  /* which staff owns a mark that sits between two lines: dynamics hang under a staff, tempo words stand over one */
+  const gapUp=(x,y)=>{ let b=null,d=1e9; for(const q of ST) if(q.bot<y&&x>q.x0-S*3&&x<q.x1+S*3&&y-q.bot<d){d=y-q.bot;b=q;} return [b,d/S]; }, gapDn=(x,y)=>{ let b=null,d=1e9; for(const q of ST) if(q.top>y&&x>q.x0-S*3&&x<q.x1+S*3&&q.top-y<d){d=q.top-y;b=q;} return [b,d/S]; };
+  const under=(x,y)=>{ const [a,d]=gapUp(x,y),[b,e]=gapDn(x,y); return a&&(d<8.5||!b)&&!(d>6&&e<2)?a:b||a||ST[0]; }, over=(x,y)=>{ const [a,d]=gapUp(x,y),[b,e]=gapDn(x,y); return b&&(e<7||!a)?b:a||b||ST[0]; };
+  const heads0=sym.filter(q=>/^head/.test(q.c));
+  for(const q of sym){ if(/^x[pmfrsz]+$/.test(q.c)) q.st=under(q.x,q.cy); else if(/^x(accent|ten|marc|stac)/.test(q.c)||q.c==='dot'){ if(q.c==='dot'&&heads0.some(h=>q.x>h.b.x1&&q.x-h.b.x1<S*2.1&&Math.abs(h.cy-q.cy)<S*.75)) continue; let b=null,d=(q.c==='dot'?4:7)*S; for(const h of heads0) if(Math.abs(h.x-q.x)<S*.7&&Math.abs(h.cy-q.cy)<d){d=Math.abs(h.cy-q.cy);b=h;} if(b) q.st=b.st; } }
   const ledger=sv.H.filter(l=>{const w=(l.x1-l.x0)/S;return w>.5&&w<9&&l.w<S*.3;});
   // vertical strokes; join pieces
   const V=sv.V.filter(v=>v.y1-v.y0>S*1.2);
@@ -185,11 +203,11 @@ function readPage(pg,state,opt){
   const sys=ST.map((s,i)=>i); for(const v of V) for(let i=0;i<ST.length;i++) for(let j=i+1;j<ST.length;j++) if(v.y0<=ST[i].top+S*.3&&v.y1>=ST[j].top-S*.3&&Math.abs(v.x-ST[i].x0)<S*1.5) { const a=sys[i],b=sys[j]; for(let k=0;k<sys.length;k++) if(sys[k]===b) sys[k]=a; }
   const groups=[]; ST.forEach((s,i)=>{ let g=groups.find(g=>g.k===sys[i]); if(!g) groups.push(g={k:sys[i],s:[]}); g.s.push(s); });
   const parts=Math.max(...groups.map(g=>g.s.length));
-  const bars=[], out={staves:ST.length,parts,bars,texts:txt,S,unknown:0,sys:[]};
-  for(const g of groups){ const s=g.s[Math.min(opt.part||0,g.s.length-1)]; readStaff(s); }
+  const bars=[], out={staves:ST.length,parts,bars,texts:txt,S,unknown:0,sys:[],codas:[]};
+  for(const g of groups){ const s=g.s[Math.min(opt.part||0,g.s.length-1)]; readStaff(s,g.s); }
   return out;
 
-  function readStaff(s){
+  function readStaff(s,group){
     const my=sym.filter(q=>q.st===s).sort((a,b)=>a.x-b.x), P=y=>(s.bot-y)/(s.S/2);
     const isHead=q=>/^head/.test(q.c);
     let heads=my.filter(isHead);
@@ -258,12 +276,17 @@ function readPage(pg,state,opt){
       tuplets(B,a,z); bars.push(B); }
     // ties
     const flat=[]; for(let i=lineStart;i<bars.length;i++) for(const n of bars[i].notes) flat.push(n);
-    const ends=curves.map(c=>{ const p=c.polys[0]; let l=0,r=0; for(let i=0;i<p.length;i+=2){ if(p[i]<p[l])l=i; if(p[i]>p[r])r=i; } return {lx:p[l],ly:p[l+1],rx:p[r],ry:p[r+1]}; }).filter(e=>e.lx>s.x0-S*2&&e.rx<s.x1+S*3&&e.ry>s.top-8*S&&e.ry<s.bot+8*S);
+    const ends=curves.map(c=>{ const p=c.polys[0]; let l=0,r=0; for(let i=0;i<p.length;i+=2){ if(p[i]<p[l])l=i; if(p[i]>p[r])r=i; } return {lx:p[l],ly:p[l+1],rx:p[r],ry:p[r+1]}; }).filter((e,i,a)=>!a.slice(0,i).some(q=>Math.abs(q.lx-e.lx)<S*.5&&Math.abs(q.rx-e.rx)<S*.5&&Math.abs(q.ly-e.ly)<S*.5)).filter(e=>e.lx>s.x0-S*2&&e.rx<s.x1+S*3&&e.ry>s.top-8*S&&e.ry<s.bot+8*S);
     const okL=(e,n)=>Math.abs(e.lx-n.x)<S*1.5&&Math.abs(e.ly-n.y)<S*1.7, okR=(e,n)=>Math.abs(e.rx-n.x)<S*1.5&&Math.abs(e.ry-n.y)<S*1.7;
-    for(let i=0;i+1<flat.length;i++){ const a=flat[i],b=flat[i+1]; if(a.r||b.r||a.s!==b.s||a.o!==b.o||(b.acc!==undefined&&b.acc!==a.acc)) continue; if(ends.some(e=>okL(e,a)&&okR(e,b))) a.tie=1; }
+    for(let i=0;i+1<flat.length;i++){ const a=flat[i],b=flat[i+1]; if(a.r||b.r||a.s!==b.s||a.o!==b.o||(b.acc!==undefined&&b.acc!==a.acc)) continue; const e=ends.filter(e=>!e.tie&&okL(e,a)&&okR(e,b)).sort((p,q)=>(p.rx-p.lx)-(q.rx-q.lx))[0]; if(e){ a.tie=1; e.tie=1; } }
     const f0=flat[0],f1=flat[flat.length-1];
-    if(f0&&!f0.r&&state.open&&state.open.s===f0.s&&state.open.o===f0.o&&f0.acc===undefined&&ends.some(e=>okR(e,f0)&&e.lx<f0.x-S*.5)) state.open.tie=1;
-    state.open=null; if(f1&&!f1.r&&ends.some(e=>okL(e,f1)&&e.rx>f1.x1+S*.3)) state.open=f1;
+    if(f0&&!f0.r&&state.open&&state.open.s===f0.s&&state.open.o===f0.o&&f0.acc===undefined){ const e=ends.filter(e=>!e.tie&&okR(e,f0)&&e.lx<f0.x-S*.5).sort((p,q)=>Math.abs(p.ry-f0.y)-Math.abs(q.ry-f0.y))[0]; if(e){ state.open.tie=1; e.tie=1; if(state.dangle) state.dangle--; } }
+    if(state.dangle>0&&state.open) state.open.ss=(state.open.ss||0)+state.dangle;
+    state.open=null; state.dangle=0; const on=flat.filter(n=>!n.r);
+    if(on.length) for(const e of ends){ if(e.tie||e.ry>s.bot+9*S||e.ly<s.top-9*S) continue; const nr=x=>on.reduce((a,n)=>Math.abs(n.x-x)<Math.abs(a.x-x)?n:a); const a=nr(e.lx),b=nr(e.rx); const vy=(n,y)=>{ const p=Math.min(n.y,n.sy0??n.y),q=Math.max(n.y,n.sy1??n.y); return y<p?p-y:y>q?y-q:0; }; const L=Math.abs(a.x-e.lx)<S*1.9&&vy(a,e.ly)<S*3.6,R=Math.abs(b.x-e.rx)<S*1.9&&vy(b,e.ry)<S*3.6; if(L&&R&&a===b) continue;
+      if(L&&!R&&e.rx>f1.x+S*.5){ if(a===f1){ state.open=f1; state.dangle++; } else a.ss=(a.ss||0)+1; } else if(!L&&R&&e.lx<f0.x) b.se=(b.se||0)+1; else if(L&&R){ a.ss=(a.ss||0)+1; b.se=(b.se||0)+1; } }
+    if(f1&&!f1.r&&!state.open&&ends.some(e=>!e.tie&&okL(e,f1)&&e.rx>f1.x1+S*.3)) state.open=f1;
+    expression(s,group,flat,my,lineStart);
     // first / second endings
     const vt=txt.filter(t=>t.u[0]==='1'||t.u[0]==='2').filter(t=>t.y<s.top-S*.3&&t.y>s.top-S*8);
     for(const t of vt){ if(txt.some(q=>q!==t&&/\d/.test(q.u)&&Math.abs(q.y-t.y)<S&&Math.abs(q.x-t.x)<S*1.6)) continue;
@@ -272,6 +295,30 @@ function readPage(pg,state,opt){
     const r=v=>Math.round(v*10)/10, lim=s.bot+S*11, obs=[]; const ob=b=>{ if(b.y1>s.bot+S*.3&&b.y0<lim&&b.x1-b.x0<(s.x1-s.x0)*.8) obs.push([r(b.x0),r(b.y0),r(b.x1),r(b.y1)]); };
     pg.glyphs.forEach(g=>{ if(g.b) ob(g.b); else if(g.u.trim()) ob({x0:g.x,x1:g.x1,y0:g.y-g.size*.7,y1:g.y+g.size*.2}); }); pg.shapes.forEach(q=>ob(q.b)); pg.vl.forEach(v=>{ if(v.y1-v.y0<S*9) ob({x0:v.x-.3,x1:v.x+.3,y0:v.y0,y1:v.y1}); }); ledger.forEach(l=>ob({x0:l.x0,x1:l.x1,y0:l.y-.2,y1:l.y+.2}));
     out.sys.push({id:sysId,page:pg.no,x0:s.x0,x1:s.x1,top:s.top,bot:s.bot,S,obs});
+  }
+  function expression(s,group,flat,my,from){ if(!flat.length) return; const near=(x,l=flat)=>l.reduce((a,n)=>Math.abs(n.x-x)<Math.abs(a.x-x)?n:a), on=flat.filter(n=>!n.r&&!n.full), after=(x,l=flat)=>l.find(n=>n.x>=x), B=bars.slice(from);
+    const edge=x=>{ let k=0,d=1e9; B.forEach((b,i)=>{ if(Math.abs(b.x0-x)<d){d=Math.abs(b.x0-x);k=i;} }); const z=B[B.length-1]; return Math.abs(z.x1-x)<d?B.length:k; };
+    // dynamics: letters that touch make one mark
+    const L=my.filter(q=>/^x/.test(q.c)).sort((a,b)=>a.b.x0-b.b.x0); const got=[]; let c=null; for(const q of L){ const t=q.c.slice(1); if(!/^[pmfrsz]+$/.test(t)) continue; if(c&&q.b.x0-c.x1<S*.45&&Math.abs(q.cy-c.y)<S*.9){ c.t+=t; c.x1=q.b.x1; } else got.push(c={t,x0:q.b.x0,x1:q.b.x1,y:q.cy}); }
+    for(const g of got) if(DYN.test(g.t)&&(g.y>s.bot+S*.5||g.y<s.top-S*.5)){ const x=(g.x0+g.x1)/2, n=near(x); if(n) n.dyn=g.t; }
+    // signs above or below a note
+    for(const q of L){ const t=q.c.slice(1); if(/^(accent|ten|marc|stac)/.test(t)&&on.length){ const n=near(q.x,on); if(Math.abs(n.x-q.x)<S*.75){ if(/accent/.test(t))n.art='acc'; if(/marc/.test(t))n.art='marc'; if(/ten/.test(t)&&!/accent/.test(t))n.art=/stac/.test(t)?'port':'ten'; if(t==='stac') n.stac=1; } }
+      else if(t==='fermata'){ const n=near(q.x); if(Math.abs(n.x-q.x)<S*2||n.full) n.ferm=1; } else if(t==='breath'||t==='caesura'){ const n=flat.filter(n=>n.x<q.x).pop(); if(n&&!n.r) n.breath=1; }
+      else if(t==='segno'){ const b=B[edge(q.b.x0)]; if(b) b.segno=1; } else if(t==='coda') out.codas.push({x:q.x,edge:edge(q.x),from,y:q.cy,s}); }
+    for(const q of my) if(q.c==='dot'&&on.length){ const n=near(q.x,on); const dy=Math.min(Math.abs(q.cy-n.y),n.sy0===undefined?1e9:Math.min(Math.abs(q.cy-n.sy0),Math.abs(q.cy-n.sy1))); if(Math.abs(n.x-q.x)<S*.6&&dy>S*.55&&dy<S*4) n.stac=1; }
+    for(const n of on) if(n.stac){ n.art=n.art==='ten'?'port':n.art||'stac'; delete n.stac; }
+    // hairpins and words belong to the nearest staff
+    
+    for(const h of hair.filter(h=>under((h.x0+h.x1)/2,h.y)===s&&h.x0<s.x1&&h.x1>s.x0).sort((a,b)=>a.x0-b.x0)){ const a=near(h.x0+S*.6), z=after(h.x1-S*.1), go=state.hair===h.t&&h.x0<flat[0].x-S*.2; state.hair=null; if(!go) a.hp=h.t; if(z&&(z!==a||go)) z.hpe=1; else if(!z) state.hair=h.t; }
+    // text ends at a barline: that bar; otherwise the bar it starts in
+    const barAt=w=>B.find(b=>Math.abs(b.x1-w.x1)<S*1.6)||B.find(b=>w.x0+S*.4<b.x1)||B[B.length-1];
+    for(const w of words){ if(w.k!=='q'&&w.size>S*2.95) continue; const m=/^[<>]$/.test(w.k)&&gapUp(w.x0,w.y)[1]<gapDn(w.x0,w.y)[1]+1.5?under(w.x0,w.y):over(w.x0,w.y); if(m!==s&&!(/^(rit|accel|atempo|q|DC|DS|tocoda|fine|coda)$/.test(w.k)&&group.includes(m))) continue;
+      if(w.k==='<'||w.k==='>'){ const n=near(w.x0+S,on.length?on:flat); if(!n.hp){ n.hp=w.k; n.hpt=1; } }
+      else if(w.k==='rit'||w.k==='accel'||w.k==='atempo'){ const n=near(w.x0+S*.8); n.tmp=w.k; }
+      else if(w.k==='q'){ if(!state.q&&!bars.slice(0,from).length&&w.x0<flat[0].x+S*4&&pg.no===0) state.q=w.v; else { const n=after(w.x0-S*1.2)||flat[flat.length-1]; n.tmp=w.v; if(!state.q) state.q=null; } }
+      else if(w.k==='legato'||w.k==='stacc'){ near(w.x0+S).style=w.k; }
+      else if(w.k==='DC'||w.k==='DS'){ const b=barAt(w); b.jump=w.k; if(w.al) b.al=w.al; }
+      else if(w.k==='fine'){ barAt(w).fine=1; } else if(w.k==='tocoda'){ barAt(w).tocoda=1; } else if(w.k==='coda'){ const b=B[edge(w.x0)]; if(b) b.coda=1; } }
   }
   function setClef(q){ state.clef=q.c==='gClef'?'G':q.c==='fClef'?'F':(q.p>5?'C4':'C3'); }
   function keyRun(K){ if(!K.length) return 0; const t=K[0].c; if(t!=='sharp'&&t!=='flat') return 0; const order=t==='sharp'?'FCGDAEB':'BEADGCF'; let n=0; for(const q of K){ if(q.c!==t||n>6) break; if(LET[(clefBase[state.clef]+q.p)%7]!==order[n]) break; n++; } return n; }
@@ -283,17 +330,22 @@ function readPage(pg,state,opt){
 }
 
 /* ---------- 5. whole document ---------- */
-function lines(txt){ const L=[]; for(const t of txt.filter(t=>!t.music).slice().sort((a,b)=>a.base-b.base||a.x0-b.x0)){ let l=L.find(l=>Math.abs(l.y-t.base)<1.5&&Math.abs(l.size-t.size)<1); if(!l) L.push(l={y:t.base,size:t.size,g:[]}); l.g.push(t); }
-  return L.map(l=>{ l.g.sort((a,b)=>a.x0-b.x0); let s='',px=null; for(const g of l.g){ if(px!==null&&g.x0-px>l.size*.17) s+=' '; s+=g.u; px=g.x1; } return {y:l.y,size:l.size,x:l.g[0].x0,s:s.replace(/\s+/g,' ').trim()}; }); }
+function lines(txt){ const L=[]; for(const t of txt.filter(t=>!t.music).slice().sort((a,b)=>a.base-b.base||a.x0-b.x0)){ let l=L.find(l=>Math.abs(l.y-t.base)<1.5&&Math.abs(l.size-t.size)<1&&!l.g.every(q=>t.x0-q.x1>t.size*2.2||q.x0-t.x1>t.size*2.2)); if(!l) L.push(l={y:t.base,size:t.size,g:[]}); l.g.push(t); }
+  return L.map(l=>{ l.g.sort((a,b)=>a.x0-b.x0); let s='',px=null; const at=[],end=[]; const add=(c,a,b)=>{ for(const k of c){ if(/\s/.test(k)&&(!s||s.endsWith(' '))) continue; s+=/\s/.test(k)?' ':k; for(let i=0;i<k.length;i++){at.push(a);end.push(b);} } }; for(const g of l.g){ if(px!==null&&g.x0-px>l.size*.17) add(' ',px,g.x0); add(g.u,g.x0,g.x1); px=g.x1; } return {y:l.y,size:l.size,x:l.g[0].x0,x1:px,at,end,s:s.trimEnd()}; }); }
 async function readPdf(doc,OPS,opt={}){
-  const state={clef:null,key:0,time:[4,4],sys:0,open:null}; const song={title:'',tempo:null,bars:[],sys:[],pages:[],parts:1,notes:[]}; let anyGlyph=0,images=0,text='';
+  const state={clef:null,key:0,time:[4,4],sys:0,open:null}; const song={title:'',tempo:null,bars:[],sys:[],pages:[],parts:1,notes:[]}; const codas=[]; let anyGlyph=0,images=0,text='';
   for(let i=1;i<=doc.numPages;i++){ if(opt.progress) opt.progress(i,doc.numPages); const page=await doc.getPage(i), pg=await extract(page,OPS); pg.no=i-1; anyGlyph+=pg.glyphs.length; images+=pg.images; song.pages.push({w:pg.w,h:pg.h});
-    const r=readPage(pg,state,opt); song.bars.push(...r.bars); if(r.sys) song.sys.push(...r.sys); song.parts=Math.max(song.parts,r.parts||1);
-    if(i===1&&r.texts){ const top=Math.min(...(r.sys||[]).map(s=>s.top),1e9), ls=lines(r.texts); const h=ls.filter(l=>l.y<top&&/[A-Za-z]{2}/.test(l.s)).sort((a,b)=>b.size-a.size); if(h[0]) song.title=h[0].s; text+=ls.map(l=>l.s).join('\n'); const m=ls.map(l=>l.s.match(/=\s*(?:c\.?\s*)?(\d{2,3})\b/)).find(Boolean); if(m) song.tempo=+m[1]; }
+    const r=readPage(pg,state,opt); if(r.codas) for(const c of r.codas) codas.push({i:song.bars.length+c.from+c.edge});
+    song.bars.push(...r.bars); if(r.sys) song.sys.push(...r.sys); song.parts=Math.max(song.parts,r.parts||1);
+    if(i===1&&r.texts){ const top=Math.min(...(r.sys||[]).map(s=>s.top),1e9), ls=lines(r.texts); const h=ls.filter(l=>l.y<top&&/[A-Za-z]{2}/.test(l.s)).sort((a,b)=>b.size-a.size); if(h[0]) song.title=h[0].s; text+=ls.map(l=>l.s).join('\n'); if(state.q) song.tempo=state.q; else { const w=ls.map(l=>l.y<top+30&&l.s.match(/\b(larghetto|largo|lento|adagio|andantino|andante|moderato|allegretto|allegro|vivace|presto|alla marcia|march tempo)\b/i)).find(Boolean); if(w) song.tempo={largo:50,larghetto:62,lento:56,adagio:68,andante:80,andantino:88,moderato:100,allegretto:110,allegro:126,vivace:144,presto:172}[w[1].toLowerCase()]||112; } }
     else if(r.texts) text+='\n'+lines(r.texts).map(l=>l.s).join('\n'); }
   song.inst=/tromb[^\n]*valve|valve[^\n]*tromb/i.test(text)?'valve':/trombon|posaune/i.test(text)?'trombone':/tuba|sousa|\bbass\b/i.test(text)?'tuba':/trumpet|cornet|flugel/i.test(text)?'trumpet':null;
   song.transposed=/(trumpet|cornet|flugel|trombone|tuba|bass)[^\n]{0,8}(in )?b\s?[♭b]|b\s?[♭b] (trumpet|cornet)/i.test(text);
-  if(/D\.?\s?[CS]\.|[Cc]oda|dal segno|da capo/i.test(text)) song.notes.push('jump');
+  // coda signs: the last one marks the Coda itself, an earlier one the place to leave from
+  if(codas.length){ const z=codas[codas.length-1]; if(!song.bars.some(b=>b.coda)&&(codas.length>1||song.bars.some(b=>b.tocoda))&&song.bars[z.i]) song.bars[z.i].coda=1; if(!song.bars.some(b=>b.tocoda)&&codas.length>1&&codas[0].i>0) song.bars[codas[0].i-1].tocoda=1; }
+  // the jump comes before the Coda, never inside its first bar
+  song.bars.forEach((b,i)=>{ if(b.jump&&b.coda&&i){ const p=song.bars[i-1]; p.jump=b.jump; if(b.al) p.al=b.al; delete b.jump; delete b.al; } });
+  song.v=2; song.marks=song.bars.reduce((t,b)=>t+(b.jump?1:0)+b.notes.reduce((u,n)=>u+['dyn','hp','art','ferm','ss','tmp','breath'].filter(k=>n[k]).length,0),0);
   song.scan=!song.bars.length&&images>0; song.empty=!song.bars.length; return song;
 }
 root.Reader={readPdf,extract,readPage,staves,classify,setTemplates,mask,hex,boxOf,G,skip:f=>{skipFont=f;}};

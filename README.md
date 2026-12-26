@@ -10,6 +10,10 @@ https://brasshow.pages.dev (Cloudflare Pages). Every push to `main` goes live by
 
 To run it on a computer: `python3 -m http.server`, then open `http://localhost:8000`.
 
+## Markings
+
+Read from the PDF or MusicXML, shown on screen and followed in playback: dynamics, hairpins, cresc./dim., accents, marcato, staccato, tenuto, slurs, fermatas, breath marks, rit./accel./a tempo, metronome changes, repeats, endings, D.C., D.S., Fine and Coda.
+
 ## Fingering systems
 
 | System | Open | F | Use for |
@@ -34,7 +38,6 @@ To run it on a computer: `python3 -m http.server`, then open `http://localhost:8
 ## Limits
 
 - Scanned or photographed scores cannot be read. Use MusicXML.
-- D.C., D.S. and Coda jumps are not followed.
 - Tested with MuseScore and LilyPond PDFs, not with Sibelius or Finale exports.
 
 ## Credits
