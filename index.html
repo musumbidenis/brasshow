@@ -37,10 +37,11 @@ nav{background:var(--deep);padding:0 14px 10px;flex:none}
 #seg button{flex:1;min-height:42px;border-radius:9px;font-weight:700;font-size:15px;color:#c5dde1;padding:0 12px;white-space:nowrap}
 #seg button[aria-pressed=true]{background:#fff;color:var(--ink)}
 .checking nav{display:none}
-.land header{padding:3px 8px 3px 14px}.land header>div{display:flex;gap:12px;align-items:center}.land #partQ{margin:0;max-width:210px}
+.land header{padding:3px 8px 3px 14px}#title{font:inherit;color:inherit;min-height:28px;height:28px;padding:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border-radius:4px}#title:disabled{opacity:1}
+.land header>div{display:flex;gap:12px;align-items:center}.land #partQ{margin:0;max-width:210px}
 body.land{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr}.land nav{padding:4px 8px 4px 0;grid-column:2}.land header{grid-column:1}.land main{grid-column:1/-1;min-height:0}.land #seg button{min-height:40px;padding:0 14px}
 </style>
-<header><div><h1 id="title">Brass Play-Along</h1><p id="sub"></p><select id="partQ" aria-label="Part to show" hidden></select></div><button id="openBtn" class="main">Open</button><button id="menuBtn" aria-label="More"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><b id="badN" hidden></b></button></header>
+<header><div><h1><button id="title">Brass Play-Along</button></h1><p id="sub"></p><select id="partQ" aria-label="Part to show" hidden></select></div><button id="openBtn" class="main">Open</button><button id="menuBtn" aria-label="More"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><b id="badN" hidden></b></button></header>
 <nav><div id="seg" role="group" aria-label="View" hidden><button data-v="my" aria-pressed="true">My part</button><button data-v="score" aria-pressed="false">Score</button><button data-v="stage" aria-pressed="false">Stage</button></div></nav>
 
 <style>
@@ -49,7 +50,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 #sheet{position:relative;background:var(--paper);color:var(--ink);padding:14px 14px 8px;flex:none}
 .page #sheet,.score #sheet{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .page #lines{gap:16px;padding-bottom:40px}
-.onstage #sheet{padding:10px 14px 4px}
+
 #mid{flex:1;min-height:0;display:flex;flex-direction:column}
 .fs{position:relative;padding:4px 0 14px}.nmb{position:absolute;left:0;transform:translateY(-50%);min-height:40px;padding:0;display:flex;align-items:center;justify-content:flex-end;text-align:right;font:400 14px/1.1 Georgia,"Times New Roman",serif;color:#000;border-radius:6px;z-index:1;overflow-wrap:anywhere}.nmb span{padding:2px 4px;border-radius:5px}.nmb.me span{background:#ffe3a1}@media(max-width:560px){.nmb{font-size:12.5px}}.fs>i{position:absolute;left:0;top:0;border-radius:3px;pointer-events:none}.fs .mus{position:relative}.fs:not(.on)>i{display:none}.score #lines{grid-template-columns:minmax(0,1fr)}.side #lines{grid-template-columns:none}
 #lines{max-width:1180px;margin:0 auto;display:grid;gap:4px;cursor:pointer}
@@ -75,8 +76,8 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 .skin{fill:#f4f7f7;stroke:#5d6c73;stroke-width:2}.skin.on,.skin.on ellipse{fill:var(--gold)}g.skin[data-h=n]{fill:#10272c;stroke:#10272c}g.skin[data-h=n].on{fill:#c27a00;stroke:#c27a00}.brass{fill:#d9a02b;stroke:#7a4b00;stroke-width:1.500}.brass.on{fill:#fff0b8;stroke:#fff}
 .mus .ho{fill:none;stroke:#6e4500;stroke-width:.9}.mus .ho.on{fill:#6e4500}
 .tile .kd{grid-row:3;grid-column:2;width:92px}#strip .tile .kd,.many .tile .kd{width:66px}.tile .kd .sm{display:none}
-#strip{display:none}.score.strip #strip{display:flex;gap:8px;overflow-x:auto;background:var(--stage);padding:10px 12px;flex:none;scrollbar-width:none}
-#band{display:none}.onstage #band{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;padding:10px 12px;align-content:safe space-evenly;grid-auto-rows:max-content;justify-items:center;background:radial-gradient(ellipse at 45% 35%,#17707c 0,var(--stage) 65%)}
+#strip{display:none}.score.strip:not(.onstage) #strip{display:flex;gap:8px;overflow-x:auto;background:var(--stage);padding:10px 12px;flex:none;scrollbar-width:none}
+#band{display:none}.onstage #band{flex:0 1 auto;max-height:50%;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;padding:10px 12px;align-content:safe space-evenly;grid-auto-rows:max-content;justify-items:center;background:radial-gradient(ellipse at 45% 35%,#17707c 0,var(--stage) 65%)}
 .tile{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;min-height:0;color:var(--on);border:2px solid transparent;border-radius:14px;padding:7px 8px 8px;transition:opacity .15s}
 .tile .nm{grid-column:1/-1;font-size:14px;font-weight:600;line-height:1.15;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile .hn{grid-column:1/-1;display:contents}.tile .hn>svg:first-child{grid-column:1/-1;width:100%;display:block;max-height:100px}
@@ -87,7 +88,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 .onstage .tile{width:100%;max-width:270px}.onstage .tile .keys span{width:23px;height:23px;font-size:13px}.onstage .tile strong{font-size:24px}
 .onstage .many .tile{padding:4px 5px 5px;grid-template-rows:auto auto auto}#band.many .tile .hn>svg:first-child{max-height:54px}.many .tile .nm{order:3;font-size:12.500px}#band.many .tile .keys span{width:17px;height:17px;font-size:10px}#band.many .tile strong{font-size:17px;min-width:18px}#band.many .tile{gap:2px 5px}
 .land #mid{flex-direction:row}.land #sheet{flex:1;min-width:0;padding:8px 14px 0;overflow-y:auto}.land #stage{flex:none;width:230px;flex-direction:column;gap:0;justify-content:space-evenly}.land #horn,.land #horn:not([data-inst=trombone]){width:200px}.land #now{width:100%;display:flex;align-items:baseline;justify-content:center;gap:12px}.land #nn{font-size:40px}.land #horn .keys{margin-top:4px}.land #horn .keys span{width:36px;height:36px;font-size:17px}
-.land .score #strip,.land .score #strip{flex-direction:column}.land #strip{overflow-y:auto}.land .onstage #band{flex:1.3}
+.land .score #strip,.land .score #strip{flex-direction:column}.land #strip{overflow-y:auto}.land .onstage #band{flex:0 0 42%;max-height:none}
 #horn>svg{display:block;width:100%;overflow:visible}
 .t0,.t1,.t2{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .t0{stroke:#4d2f08}.t1.b{stroke:#cf8f20}.t2.b{stroke:#fff0b8}.t1.s{stroke:#a9b9bf}.t2.s{stroke:#fff}
@@ -237,7 +238,7 @@ dialog .end button{font-weight:600}
 dialog .wide{position:sticky;bottom:-20px;background:var(--paper);padding:10px 0 20px;margin-bottom:-20px;border-top:1px solid var(--line)}.wide .main{flex:1;min-height:50px}.wide .out{border:1.500px solid var(--ink);min-height:50px;padding:0 20px}
 .cm{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}.cm.hi{border:2px solid var(--gold)}.cm>div{padding-top:8px}
 #cmBar{position:relative;height:30px;border-radius:9px;margin:8px 0 6px;background:linear-gradient(90deg,#d5dfe1 0 8%,#a9cdd2 8% 80%,#d5dfe1 80%)}#cmR{position:absolute;top:5px;bottom:5px;border-radius:6px;background:var(--stage)}#cmO{margin-top:6px}#cmO button{flex:1;justify-content:center}
-#credit{font-size:13px;margin:0}#audDlg .tri{margin-bottom:8px}#aInfo{margin:10px 2px}#aBar{width:100%;height:10px;accent-color:var(--stage);margin-bottom:14px}#aPlay{width:100%;margin-bottom:12px}#asM{margin:8px 2px 14px;font-size:14.5px}#pdfDlg .tri{margin-bottom:8px}#pPrev{min-height:200px;display:grid;place-items:center;background:#e3edee;border-radius:10px;padding:12px;margin:4px 0 8px;transition:opacity .15s}#pPrev canvas{width:100%;max-width:380px;height:auto;box-shadow:0 2px 10px #0003;background:#fff}#pInfo{text-align:center}#backBtn{margin-right:auto}#offT{font-size:14px;margin:0 4px 4px}
+#credit{font-size:13px;margin:0}#nmDlg input{height:46px;width:100%;border:1.500px solid #6f949b;border-radius:10px;padding:0 12px;background:#fff;color:var(--ink);font-size:16px}#nmL{list-style:none;margin:4px 0 0;padding:0}#nmL li{display:grid;grid-template-columns:116px 1fr;gap:10px;align-items:center;padding:5px 0}#nmL label{font-size:14px;color:var(--soft);overflow-wrap:anywhere}#audDlg .tri{margin-bottom:8px}#aInfo{margin:10px 2px}#aBar{width:100%;height:10px;accent-color:var(--stage);margin-bottom:14px}#aPlay{width:100%;margin-bottom:12px}#asM{margin:8px 2px 14px;font-size:14.5px}#pdfDlg .tri{margin-bottom:8px}#pPrev{min-height:200px;display:grid;place-items:center;background:#e3edee;border-radius:10px;padding:12px;margin:4px 0 8px;transition:opacity .15s}#pPrev canvas{width:100%;max-width:380px;height:auto;box-shadow:0 2px 10px #0003;background:#fff}#pInfo{text-align:center}#backBtn{margin-right:auto}#offT{font-size:14px;margin:0 4px 4px}
 #toast[data-tap]{cursor:pointer;text-decoration:underline}
 #sheet{touch-action:pan-x pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.mus .lpv{fill:#f5bb3570}.picking #sheet{cursor:col-resize}
 </style>
@@ -277,7 +278,9 @@ dialog .wide{position:sticky;bottom:-20px;background:var(--paper);padding:10px 0
     <h2>Sound delay</h2><label>Set automatically<input type="checkbox" data-o="lagAuto"></label><div id="lagRow"><label class="rg">Raise this if notes light up too early, as on Bluetooth<output id="oLag"></output><input type="range" data-o="lag" min="0" max="600" step="10"></label></div>
     <button id="big" class="lk">Full screen</button>
   </div></dialog>
-<dialog id="menuDlg"><h2>More</h2><div class="menu"><button id="voicesBtn" hidden>Who plays which voice</button><button id="checkBtn">Check the notes</button><button id="setupBtn">Instrument, clef and tempo</button><button id="save">Save as PDF with fingerings</button><button id="audio">Save as audio (MP3)</button><button id="shareBtn">Send this score to another player</button><button id="inst2" hidden>Add to the home screen</button></div><p id="offT" hidden></p><div class="end"><button data-close>Close</button></div></dialog>
+<dialog id="menuDlg"><h2>More</h2><div class="menu"><button id="namesBtn">Edit title and names</button><button id="voicesBtn" hidden>Who plays which voice</button><button id="checkBtn">Check the notes</button><button id="setupBtn">Instrument, clef and tempo</button><button id="save">Save as PDF with fingerings</button><button id="audio">Save as audio (MP3)</button><button id="shareBtn">Send this score to another player</button><button id="inst2" hidden>Add to the home screen</button></div><p id="offT" hidden></p><div class="end"><button data-close>Close</button></div></dialog>
+<dialog id="nmDlg"><h2>Title and names</h2><form id="nmForm"><div class="row"><label for="nmTitle">Title</label><input id="nmTitle" type="text" maxlength="120" autocomplete="off"></div>
+  <b id="nmB">Parts</b><ul id="nmL"></ul><div class="end wide"><button type="button" data-close>Cancel</button><button class="main">Save</button></div></form></dialog>
 <dialog id="audDlg"><h2>Save as audio</h2><div class="op">
   <div class="tri" id="awRow" role="radiogroup" aria-label="What to hear"><label><input type="radio" name="aw" value="one" checked><span>This part</span></label><label><input type="radio" name="aw" value="band"><span>Whole band</span></label><label><input type="radio" name="aw" value="each"><span>Each part</span></label></div>
   <label>Speed<select id="aPct"></select></label><label>Metronome click<input type="checkbox" id="aClick"></label><label>One bar of clicks first<input type="checkbox" id="aCount"></label><label id="aLoopRow" hidden><span id="aLoopT"></span><input type="checkbox" id="aLoop"></label></div>
