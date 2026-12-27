@@ -14,7 +14,7 @@ const chg=(song,i)=>{ const b=song.bars[i],p=song.bars[i-1]; return {t:!p||p.tim
 function pack(song,width,from=0,to=song.bars.length,max=99){ const L=[]; let c=null,w=0; for(let i=from;i<to;i++){ const b=song.bars[i],h=chg(song,i); const a=barW(b)+headW(b,false,h.t,h.k); if(!c||w+a>width||c.length>=max){ c=[];L.push(c);w=headW(b,true,h.t,h.k); if(1) w+=barW(b); } else w+=a; c.push(i); } return L; }
 /* widths shared by all parts of a score, so that beats line up. songs: the parts as shown; lens: bar lengths in ticks */
 function grid(songs,lens){ const w=[],pts=[],hd=[]; const N=lens.length; for(let i=0;i<N;i++){ const S=new Set([0]); const B=songs.map(s=>s.bars[i]).filter(Boolean); const L=lens[i]; const ev=[]; B.forEach(b=>{ let t=0; b.notes.forEach(n=>{ const d=n.full?L:M.len(n); if(t<L-.01){ const a=Math.round(t*100)/100; S.add(a); ev.push([a,Math.min(L,t+d),n.full?3.4:n.r?wide(n)*.85:wide(n)]); } t+=d; }); }); const T=[...S].sort((a,b)=>a-b); T.push(L); const g=T.slice(1).map((t,k)=>1.2+.45*Math.log2(1+(t-T[k])/6)); ev.sort((a,b)=>(a[1]-a[0])-(b[1]-b[0])); for(const [a,z,need] of ev){ let p=T.findIndex(t=>Math.abs(t-a)<.02),q=T.findIndex(t=>t>=z-.02); if(q<0) q=T.length-1; let sum=0; for(let k=p;k<q;k++) sum+=g[k]; if(sum<need&&q>p) for(let k=p;k<q;k++) g[k]*=need/sum; } const X=[0]; g.forEach(v=>X.push(X[X.length-1]+v)); pts.push({T,X}); w.push(1.5+(B.some(b=>b.rs)?1:0)+(B.some(b=>b.re)?.8:0)+X[X.length-1]); hd.push(k=>Math.max(...songs.filter(s=>s.bars[i]).map(s=>{const h=chg(s,i);return headW(s.bars[i],k,h.t,h.k);}))); }
-  const at=(i,t)=>{ const {T,X}=pts[i]; let k=0; while(k<T.length-2&&T[k+1]<=t+.02) k++; return X[k]+(X[k+1]-X[k])*Math.max(0,Math.min(1,(t-T[k])/(T[k+1]-T[k]))); }; return {w,at,sum:i=>pts[i].X[pts[i].X.length-1],hd,rs:i=>songs.some(s=>s.bars[i]&&s.bars[i].rs),re:i=>songs.some(s=>s.bars[i]&&s.bars[i].re),pack(width,max){ const L=[]; let c=null,x=0; for(let i=0;i<N;i++){ const a=w[i]+hd[i](false); if(!c||x+a>width||c.length>=max){ c=[i];L.push(c);x=w[i]+hd[i](true); } else { c.push(i);x+=a; } } return L; }}; }
+  const at=(i,t)=>{ const {T,X}=pts[i]; let k=0; while(k<T.length-2&&T[k+1]<=t+.02) k++; return X[k]+(X[k+1]-X[k])*Math.max(0,Math.min(1,(t-T[k])/(T[k+1]-T[k]))); }; return {w,at,sum:i=>pts[i].X[pts[i].X.length-1],hd,rs:i=>songs.some(s=>s.bars[i]&&s.bars[i].rs),re:i=>songs.some(s=>s.bars[i]&&s.bars[i].re),pack(width,max){ const L=[], W=typeof width==='function'?width:()=>width; let c=null,x=0; for(let i=0;i<N;i++){ const a=w[i]+hd[i](false); if(!c||x+a>W(L.length-1)||c.length>=max){ c=[i];L.push(c);x=w[i]+hd[i](true); } else { c.push(i);x+=a; } } return L; }}; }
 /* a colour for each letter name, C to B */
 const PITCH=['#c62828','#d9670a','#b38600','#2e8540','#00838f','#3558c4','#9c27a0'];
 /* one line of music. s = pixels per staff space */
@@ -76,7 +76,7 @@ function line(song,idx,width,s,o={}){ const out=[],hits=[],boxes={},oct=o.oct||0
     F.forEach(c=>{ const g=c[0], f=g.n.fg; if(f==='') return; if(f&&f.slice(0,2)==='k:'){ const X=(g.cx+c[c.length-1].cx)/2, K=f.slice(2).split(' '), on=k=>K.includes(k); let y=fy-1.3*s; if(on('O')) out.push(['t','8',X,y+.35*s,1.15*s,'']); else if(song.reed!=='sax') out.push(['o',X-(on('R')?.35*s:0),y,.3*s,on('T')]); if(on('R')) out.push(['t','R',X+.55*s,y+.35*s,1*s,'']); y+=1*s; for(let q=1;q<7;q++){ if(q===4) y+=.35*s; out.push(['o',X,y,.41*s,on(String(q))]); y+=.98*s; } const e=K.filter(k=>k&&!/^[ORT1-6]$/.test(k)).map(k=>k.replace(/^[sapt](?=[A-G])/,'')); if(e.length) out.push(['t',e.slice(0,2).join(' ')+(e.length>2?'+':''),X,y+.55*s,(e.length>1?.95:1.15)*s,'']); return; } out.push(['f',M.label(g.n.fg,tight),(g.cx+c[c.length-1].cx)/2,fy,1.75*s,g.i+':'+g.j]); }); }
   return {ops:out,h:H,w:width,at,hits,boxes,top:y0,bot,fy,fb:o.nofing&&!NM?fy-s*1.2:KD?fy+(KD-1.5)*s:blank?bot+s*1.2:fy+.55*s}; }
 const r1=v=>Math.round(v*100)/100;
-function svg(L,extra=''){ let t=''; for(const o of L.ops){ switch(o[0]){
+function body(L){ let t=''; for(const o of L.ops){ switch(o[0]){
     case 'g': t+=`<path${o[5]?` fill="${o[5]}"`:''} d="${GLYPHS[o[1]][0]}" transform="translate(${r1(o[2])} ${r1(o[3])}) scale(${r1(o[4]*10)/2500} ${-r1(o[4]*10)/2500})"/>`; break;
     case 'o': if(!o[5]) t+=`<circle class="ho${o[4]?' on':''}" cx="${r1(o[1])}" cy="${r1(o[2])}" r="${r1(o[3])}"/>`; break;
     case 'l': t+=`<path d="M${r1(o[1])} ${r1(o[2])}L${r1(o[3])} ${r1(o[4])}" stroke="currentColor" stroke-width="${r1(o[5])}"/>`; break;
@@ -84,6 +84,13 @@ function svg(L,extra=''){ let t=''; for(const o of L.ops){ switch(o[0]){
     case 'c': { const[,a,y,b,h,w]=o,m=(b-a)*.25; t+=`<path d="M${r1(a)} ${r1(y)}C${r1(a+m)} ${r1(y+h)} ${r1(b-m)} ${r1(y+h)} ${r1(b)} ${r1(y)}C${r1(b-m)} ${r1(y+h+w*Math.sign(h))} ${r1(a+m)} ${r1(y+h+w*Math.sign(h))} ${r1(a)} ${r1(y)}Z"/>`; break; }
     case 't': t+=`<text x="${r1(o[2])}" y="${r1(o[3])}" font-size="${r1(o[4])}" text-anchor="middle"${o[5]?' font-style="italic"':''}${o[6]?` fill="${o[6]}"`:''}>${o[1]}</text>`; break;
     case 'f': t+=`<text class="fg" data-k="${o[5]}" x="${r1(o[2])}" y="${r1(o[3])}" font-size="${r1(o[4])}" text-anchor="middle">${o[1]}</text>`; break; } }
-  return `<svg class="mus" viewBox="0 0 ${r1(L.w)} ${r1(L.h)}" width="${r1(L.w)}" height="${r1(L.h)}" fill="currentColor" aria-hidden="true">${extra}${t}</svg>`; }
-root.Engrave={pack,line,svg,grid};
+  return t; }
+function svg(L,extra='',over=''){ const t=body(L);
+  return `<svg class="mus" viewBox="0 0 ${r1(L.w)} ${r1(L.h)}" width="${r1(L.w)}" height="${r1(L.h)}" fill="currentColor" aria-hidden="true">${extra}${t}${over}</svg>`; }
+/* one glyph, and the heads of one note, for lighting the note being played */
+const glyph=(k,x,y,s)=>`<path d="${GLYPHS[k][0]}" transform="translate(${r1(x)} ${r1(y)}) scale(${r1(s*10)/2500} ${-r1(s*10)/2500})"/>`;
+const heads=(L,i,j,s)=>{ const g=L.at[i+':'+j]; if(!g||g.r) return ''; const k=g.n.b===1?'headWhole':g.n.b===2?'headHalf':'headBlack'; return g.n.h?g.n.h.map(h=>glyph(h[1]?'headX':k,g.x,L.bot-h[0]*s/2,s)).join(''):glyph(k,g.x,g.y,s); };
+/* the clef and key in force at bar i, alone, to stay in sight while the music slides past */
+const front=(song,i,s)=>{ const b=song.bars[i],L=line(song,[i],400,s,{nofing:true}),n=1+(b.key?Math.abs(b.key):0); const w=(3.6+Math.abs(b.key)*.95+(b.key?.4:0))*s; return {w,top:L.top,svg:L.ops.slice(5,5+n).filter(o=>o[0]==='g').map(o=>glyph(o[1],o[2],o[3]-L.top,o[4])).join('')}; };
+root.Engrave={pack,line,svg,body,grid,heads,front};
 })(window);
