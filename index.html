@@ -237,7 +237,7 @@ dialog .end button{font-weight:600}
 dialog .wide{position:sticky;bottom:-20px;background:var(--paper);padding:10px 0 20px;margin-bottom:-20px;border-top:1px solid var(--line)}.wide .main{flex:1;min-height:50px}.wide .out{border:1.500px solid var(--ink);min-height:50px;padding:0 20px}
 .cm{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}.cm.hi{border:2px solid var(--gold)}.cm>div{padding-top:8px}
 #cmBar{position:relative;height:30px;border-radius:9px;margin:8px 0 6px;background:linear-gradient(90deg,#d5dfe1 0 8%,#a9cdd2 8% 80%,#d5dfe1 80%)}#cmR{position:absolute;top:5px;bottom:5px;border-radius:6px;background:var(--stage)}#cmO{margin-top:6px}#cmO button{flex:1;justify-content:center}
-#credit{font-size:13px;margin:0}#backBtn{margin-right:auto}#offT{font-size:14px;margin:0 4px 4px}
+#credit{font-size:13px;margin:0}#pdfDlg .tri{margin-bottom:8px}#pPrev{min-height:200px;display:grid;place-items:center;background:#e3edee;border-radius:10px;padding:12px;margin:4px 0 8px;transition:opacity .15s}#pPrev canvas{width:100%;max-width:380px;height:auto;box-shadow:0 2px 10px #0003;background:#fff}#pInfo{text-align:center}#backBtn{margin-right:auto}#offT{font-size:14px;margin:0 4px 4px}
 #toast[data-tap]{cursor:pointer;text-decoration:underline}
 #sheet{touch-action:pan-x pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.mus .lpv{fill:#f5bb3570}.picking #sheet{cursor:col-resize}
 </style>
@@ -277,7 +277,13 @@ dialog .wide{position:sticky;bottom:-20px;background:var(--paper);padding:10px 0
     <h2>Sound delay</h2><label>Set automatically<input type="checkbox" data-o="lagAuto"></label><div id="lagRow"><label class="rg">Raise this if notes light up too early, as on Bluetooth<output id="oLag"></output><input type="range" data-o="lag" min="0" max="600" step="10"></label></div>
     <button id="big" class="lk">Full screen</button>
   </div></dialog>
-<dialog id="menuDlg"><h2>More</h2><div class="menu"><button id="voicesBtn" hidden>Who plays which voice</button><button id="checkBtn">Check the notes</button><button id="setupBtn">Instrument, clef and tempo</button><button id="save">Save this part as PDF</button><button id="saveAll" hidden>Save all parts as PDF</button><button id="shareBtn">Send this score to another player</button><button id="inst2" hidden>Add to the home screen</button></div><p id="offT" hidden></p><div class="end"><button data-close>Close</button></div></dialog>
+<dialog id="menuDlg"><h2>More</h2><div class="menu"><button id="voicesBtn" hidden>Who plays which voice</button><button id="checkBtn">Check the notes</button><button id="setupBtn">Instrument, clef and tempo</button><button id="save">Save as PDF with fingerings</button><button id="shareBtn">Send this score to another player</button><button id="inst2" hidden>Add to the home screen</button></div><p id="offT" hidden></p><div class="end"><button data-close>Close</button></div></dialog>
+<dialog id="pdfDlg"><h2>Save as PDF</h2><div class="op">
+  <div class="tri" id="pwRow" role="radiogroup" aria-label="Which parts"><label><input type="radio" name="pw" value="one" checked><span>This part</span></label><label><input type="radio" name="pw" value="all"><span>All parts</span></label></div>
+  <div class="tri" id="plRow" role="radiogroup" aria-label="Pages"><label><input type="radio" name="pl" value="new" checked><span>New clean pages</span></label><label><input type="radio" name="pl" value="orig"><span>My own pages</span></label></div>
+  <label>Larger music<input type="checkbox" id="pBig"></label></div>
+  <div id="pPrev"></div><p id="pInfo" role="status"></p>
+  <div class="end wide"><button data-close>Close</button><button id="pSend" class="out" hidden>Send</button><button id="pSave" class="main">Save</button></div></dialog>
 <dialog id="asDlg"><h2>Who plays what?</h2><p id="asT"></p>
   <div class="pre"><button data-set="small">Small group</button><button data-set="full">Brass band</button><button data-set="wind">Wind band</button><button data-set="sax">Saxophones</button><button data-set="last">My last set</button></div>
   <ul id="asL"></ul>
