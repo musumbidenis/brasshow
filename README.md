@@ -63,3 +63,11 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 - Repeats, jumps, tempo marks and pauses found in any part apply to all parts.
 - Full scores written at concert pitch are recognised by comparing the key signatures of the parts.
 - Percussion staves are left out. Scans and photos can't be read.
+
+## Choir scores
+
+A score for voices (two staves or four, with or without piano) opens "Who plays what?". Each voice is given to one or more instruments and transposed for the player. The key stays the choir's unless it is changed there. Two voices on one staff are separated by stem direction; a shared stem gives its top note to the upper voice and its bottom note to the lower.
+
+## Instruments
+
+Brass, French horn, saxophones, clarinets, flute and piccolo have fingerings. Drum kit, side drum, bass drum and cymbals light up as they are struck. Timpani, glockenspiel and other instruments play with note names only. Woodwind fingerings follow the basic charts of the Woodwind Fingering Guide (wfg.woodwind.org). Drum sounds are made in the browser.
