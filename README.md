@@ -71,3 +71,7 @@ A score for voices (two staves or four, with or without piano) opens "Who plays 
 ## Instruments
 
 Brass, French horn, saxophones, clarinets, flute and piccolo have fingerings. Drum kit, side drum, bass drum and cymbals light up as they are struck. Timpani, glockenspiel and other instruments play with note names only. Woodwind fingerings follow the basic charts of the Woodwind Fingering Guide (wfg.woodwind.org). Drum sounds are made in the browser.
+
+## Player bar and mixer panel
+
+The panel holds volume, each instrument (volume, focus, mute, sound, show in the score), metronome and count-in, speed training, appearance, layout (scroll, paged, sideways, zoom, width), key and concert pitch, playhead and sound delay. Appearance and playhead choices are kept on the device; key, sounds and mixer levels are kept with each piece.
