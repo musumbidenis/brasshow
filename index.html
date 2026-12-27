@@ -15,7 +15,7 @@ html,body{height:100%;margin:0}
 body{background:var(--stage);color:var(--on);font:16px/1.45 Figtree,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:10px;padding:0 14px;touch-action:manipulation}
-button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#sheet:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button:disabled{opacity:.4;cursor:default}
 .main{background:var(--gold);color:#2a1c00;font-weight:700}
 [hidden]{display:none!important}
@@ -27,8 +27,8 @@ button:disabled{opacity:.4;cursor:default}
 header{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:2px 6px;padding:8px 8px 8px 14px;background:var(--deep);flex:none}
 header h1{font:800 19px/1.2 Besley,Georgia,serif;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #sub{margin:0;font-size:14px;color:#c5dde1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#partQ{height:34px;max-width:100%;border:0;border-radius:8px;background:#17505b;color:#f3fbfc;font-size:15px;font-weight:600;padding:0 8px;margin-top:2px}#partQ option{color:#111;background:#fff}
-#openBtn{padding:0 14px;font-size:15px}
+#partQ{height:40px;max-width:100%;border:0;border-radius:8px;background:#17505b;color:#f3fbfc;font-size:16px;font-weight:600;padding:0 8px;margin-top:2px}#partQ option{color:#111;background:#fff}
+#openBtn{padding:0 14px;font-size:15px}#openBtn:not(.main){background:#17505b;color:#f3fbfc;font-weight:600}
 #menuBtn{width:48px;padding:0;display:grid;place-items:center;position:relative}
 #menuBtn b{position:absolute;top:3px;right:2px}
 nav b,#menuBtn b,#checkBtn b{background:var(--red);color:#fff;border-radius:9px;padding:1px 7px;font-size:13px}
@@ -38,9 +38,9 @@ nav{background:var(--deep);padding:0 14px 10px;flex:none}
 #seg button[aria-pressed=true]{background:#fff;color:var(--ink)}
 .checking nav{display:none}
 .land header{padding:3px 8px 3px 14px}.land header>div{display:flex;gap:12px;align-items:center}.land #partQ{margin:0;max-width:210px}
-body.land{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr}.land nav{padding:4px 8px 4px 0;grid-column:2}.land header{grid-column:1}.land main{grid-column:1/-1;min-height:0}.land #seg button{min-height:38px}
+body.land{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr}.land nav{padding:4px 8px 4px 0;grid-column:2}.land header{grid-column:1}.land main{grid-column:1/-1;min-height:0}.land #seg button{min-height:40px;padding:0 14px}
 </style>
-<header><div><h1 id="title">Brass Play-Along</h1><p id="sub"></p><select id="partQ" aria-label="Part to show" hidden></select></div><button id="openBtn" class="main">Open</button><button id="menuBtn" aria-label="More: check the notes, setup and saving"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><b id="badN" hidden></b></button></header>
+<header><div><h1 id="title">Brass Play-Along</h1><p id="sub"></p><select id="partQ" aria-label="Part to show" hidden></select></div><button id="openBtn" class="main">Open</button><button id="menuBtn" aria-label="More"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><b id="badN" hidden></b></button></header>
 <nav><div id="seg" role="group" aria-label="View" hidden><button data-v="my" aria-pressed="true">My part</button><button data-v="score" aria-pressed="false">Score</button><button data-v="stage" aria-pressed="false">Stage</button></div></nav>
 
 <style>
@@ -51,7 +51,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 .page #lines{gap:16px;padding-bottom:40px}
 .onstage #sheet{padding:10px 14px 4px}
 #mid{flex:1;min-height:0;display:flex;flex-direction:column}
-.fs{position:relative;padding-bottom:10px}.fs+.fs{border-top:2px solid var(--line);padding-top:8px}.fs{opacity:.8}.fs.on{opacity:1}.fs button{display:block;min-height:0;height:20px;line-height:20px;padding:0 6px;margin:0 0 0 -6px;font-size:13px;font-weight:700;color:var(--soft);border-radius:6px;position:relative;z-index:1}.fs .me{background:var(--gold);color:#2a1c00}.fs>i{position:absolute;left:-10px;top:18px;bottom:4px;width:20px;border-radius:6px;background:#ffd67a}.fs .mus{position:relative}.fs:not(.on)>i{display:none}.score #lines{grid-template-columns:minmax(0,1fr)}.side #lines{grid-template-columns:none}
+.fs{position:relative;padding-bottom:10px}.fs+.fs{border-top:2px solid var(--line);padding-top:8px}.fs{opacity:.8}.fs.on{opacity:1}.fs button{display:block;min-height:0;height:24px;line-height:24px;padding:0 6px;margin:0 0 0 -6px;font-size:13px;font-weight:700;color:var(--soft);border-radius:6px;position:relative;z-index:1}.fs .me{background:var(--gold);color:#2a1c00}.fs>i{position:absolute;left:-10px;top:22px;bottom:4px;width:20px;border-radius:6px;background:#ffd67a}.fs .mus{position:relative}.fs:not(.on)>i{display:none}.score #lines{grid-template-columns:minmax(0,1fr)}.side #lines{grid-template-columns:none}
 #lines{max-width:1180px;margin:0 auto;display:grid;gap:4px;cursor:pointer}
 .mus{display:block;max-width:100%;height:auto;overflow:visible}
 .mus text{font-family:Figtree,system-ui,sans-serif;font-weight:700}
@@ -108,6 +108,8 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 #nn{font:800 clamp(50px,13vw,112px)/1 Besley,Georgia,serif;white-space:nowrap}
 #nf{font-weight:600;color:var(--gold2);font-size:clamp(14px,2vw,19px);min-height:1.500em}
 @media(max-width:560px){.close #stage{flex-direction:column;gap:0;justify-content:space-evenly}.close #now{width:100%;display:flex;align-items:baseline;justify-content:center;gap:14px}.close #nn{font-size:70px}.close #horn{width:min(100cqw,440px,calc((100cqh - 88px)*1.9))}.close #horn:not([data-inst=trombone]){width:min(100cqw,440px,calc((100cqh - 150px)*2.4))}}
+@media(max-width:560px) and (max-height:720px){.close #stage{flex-direction:row;gap:10px;justify-content:center}.close #now{width:88px;display:block}.close #nn{font-size:56px}.close #horn{width:min(66cqw,calc((100cqh - 8px)*1.9))}.close #horn:not([data-inst=trombone]){width:min(66cqw,calc((100cqh - 66px)*2.4))}.close .keys{gap:10px}.close .keys span{width:42px;height:42px}}
+.tile .keys span{flex:none}#band .tile .nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}.land #band.many .tile{padding:3px 1px}.land #band.many .tile .keys{gap:2px}.land #band.many{gap:4px;padding:8px}
 #bar{position:relative;background:var(--deep);padding:10px 10px max(8px,env(safe-area-inset-bottom));flex:none}
 #bar>.ctl{max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between}
 /* the thin line along the top edge shows the place in the music; its touch area is taller than it looks */
@@ -119,18 +121,18 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 #pct{padding:0;min-width:58px;font-weight:700;font-size:17px;line-height:1.1;font-variant-numeric:tabular-nums}#pct small{display:block;font-size:12px;font-weight:500;color:#a9c9cf}
 #barNo{min-width:46px;text-align:right;font-size:14px;color:#a9c9cf;font-variant-numeric:tabular-nums}
 #loopRow{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;color:#c5dde1;padding-bottom:6px}#loopRow select{height:40px;border:0;border-radius:8px;background:#17505b;color:#f3fbfc;font-weight:600;padding:0 8px}#loopRow option{color:#111;background:#fff}
-#speed{flex:none}@media(max-width:374px){#barNo{display:none}.ib{width:42px}#speed .ib{width:36px}#hear button{font-size:14px;padding:0 2px;white-space:nowrap}}
+#speed{flex:none}@media(max-width:374px){#barNo{display:none}.ib{width:42px}#speed .ib{width:36px}}
 .land #bar{padding:6px 12px 3px}.land .ib,.land #go{height:42px}.land #go{width:42px}
 </style>
 <main>
 <section id="play" role="tabpanel">
-  <div id="mid"><div id="sheet"><button id="sysBtn" hidden></button><div id="lines"></div></div>
-  <div id="stage" role="button" tabindex="0"><div id="horn"></div><div id="now" aria-live="off"><div id="nn">–</div><div id="nf"></div></div></div>
+  <div id="mid"><div id="sheet" tabindex="0" role="region" aria-label="Music"><button id="sysBtn" hidden></button><div id="lines"></div></div>
+  <div id="stage" role="button" tabindex="0" aria-describedby="now"><div id="horn"></div><div id="now" aria-live="off"><div id="nn">–</div><div id="nf"></div></div><svg id="grow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></div>
   <div id="strip"></div><div id="band"></div></div>
   <div id="bar">
-    <input id="prog" type="range" min="0" max="100" step="1" value="0" aria-label="Place in the music">
+    <input id="prog" type="range" min="0" max="100" step="1" value="0" aria-label="Place in the music"><div id="bub" hidden></div>
     <div id="loopRow" hidden>Loop bars <select id="loopA" aria-label="First bar"></select> to <select id="loopB" aria-label="Last bar"></select></div>
-    <div class="ctl"><button id="go" class="main" aria-label="Play"></button><div id="speed"><button class="ib" id="slower" aria-label="Slower">−</button><button id="pct" aria-label="Speed. Tap for full speed"></button><button class="ib" id="faster" aria-label="Faster">+</button></div><button class="ib" id="loop" aria-pressed="false" aria-label="Loop some bars"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"/></svg></button><button class="ib" id="metro" aria-pressed="false" aria-label="Metronome click"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l4 18H5zM12 16l6-10M6.500 15h11"/></svg></button><button class="ib" id="mixBtn" aria-expanded="false" aria-label="Mixer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16M3 9h6M9 15h6M15 8h6"/></svg></button><span id="barNo"></span></div>
+    <div class="ctl"><button id="go" class="main" aria-label="Play"></button><div id="speed"><button class="ib" id="slower" aria-label="Slower">−</button><button id="pct" title="Back to full speed"></button><button class="ib" id="faster" aria-label="Faster">+</button></div><button class="ib" id="loop" aria-pressed="false" aria-label="Loop some bars"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"/></svg></button><button class="ib" id="metro" aria-pressed="false" aria-label="Metronome click"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l4 18H5zM12 16l6-10M6.500 15h11"/></svg></button><button class="ib" id="mixBtn" aria-expanded="false" aria-label="Mixer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16M3 9h6M9 15h6M15 8h6"/></svg></button><span id="barNo"></span></div>
   </div>
 </section>
 
@@ -138,8 +140,8 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 #check{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--paper);color:var(--ink)}
 #scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:14px 16px 28px}
 #scroll>*{max-width:1000px;margin-inline:auto}
-#sum{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:12px}
-#sum p{flex:1 1 230px;margin:0}
+#sum{display:flex;gap:8px;align-items:center;position:sticky;top:-14px;z-index:2;background:var(--paper);padding:10px 0;margin-top:-10px;box-shadow:0 1px 0 var(--line)}#sum button{white-space:nowrap;padding:0 12px}#sum #toPlay{margin-right:auto}
+#sumT{margin:12px 0}
 #sum button{border:1.500px solid var(--ink);font-weight:600}
 #sum button.main{border-color:var(--gold)}
 #hint{background:#fff0c9;color:#3a2700;border-radius:10px;padding:10px 14px;margin-bottom:12px}
@@ -155,14 +157,14 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 #ed>div{max-width:900px;margin:0 auto 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #ed button{background:#ffffff1a;padding:0 11px;font-weight:600;font-size:15px;min-width:44px}
 #ed button[aria-pressed=true]{background:var(--gold);color:#2a1c00}
-@media(max-width:560px){#ed>div{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:5px}#ed>div>*{flex:none}#ed>div>span{width:auto}#ed>div:first-child>strong{flex:1}}
+@media(max-width:560px){#ed>div{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:5px}#ed>div>*{flex:none}#ed>div>span:first-child{position:sticky;left:0;background:var(--deep);z-index:1;padding:11px 6px 11px 0}#ed>div:not(:first-child){-webkit-mask-image:linear-gradient(90deg,#000 88%,#0000);mask-image:linear-gradient(90deg,#000 88%,#0000);padding-right:34px}#ed>div:first-child>strong{flex:1}}
 #ed strong{font:800 19px Besley,Georgia,serif;margin-right:auto}
 #ed span{font-size:14px;color:#a9c9cf;width:62px}
 #ed select{background:#ffffff1c;border:0;border-radius:8px;height:44px;padding:0 8px}#ed option{color:#111}
 </style>
 <section id="check" role="tabpanel" hidden>
   <div id="scroll">
-    <div id="sum"><p id="sumT"></p><button id="nextBad" hidden>Next bar to check</button><button id="undo" hidden>Undo</button><button id="toPlay" class="main">Back to playing</button></div>
+    <div id="sum"><button id="toPlay" class="main">Back to playing</button><button id="undo" hidden>Undo</button><button id="nextBad" hidden>Next to check</button></div><p id="sumT"></p>
     <div id="hint" hidden></div><div id="systems"></div>
   </div>
   <div id="ed" hidden></div>
@@ -193,17 +195,34 @@ dialog p{margin:0 0 12px;color:var(--soft);font-size:15px}
 dialog .end{display:flex;justify-content:flex-end;gap:8px}
 dialog .end button{font-weight:600}
 #toast{position:fixed;left:50%;top:10px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;max-width:calc(100vw - 32px);box-shadow:0 6px 24px #0006;z-index:9}
-#mixDlg{position:fixed;inset:auto 0 calc(78px + env(safe-area-inset-bottom)) 0;margin:0 auto;width:min(440px,calc(100vw - 20px));max-height:min(56vh,520px);padding:12px 14px 8px;border-radius:16px;box-shadow:0 10px 40px #0008;z-index:5}.land #mixDlg{inset:auto 10px 60px auto;max-height:calc(100vh - 76px)}
-@media(min-width:900px) and (min-height:521px){#mixDlg{margin-right:16px;max-height:min(70vh,640px)}}
-#hear{position:sticky;top:-12px;z-index:1;box-shadow:0 0 0 6px var(--paper);display:flex;gap:2px;padding:3px;border-radius:11px;background:#e7eff0;margin-bottom:6px}#hear button{flex:1 1 auto;padding:0 6px;min-height:40px;font-weight:600;font-size:15px;border-radius:8px;color:var(--soft)}#hear button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0003}
-#mixL{list-style:none;margin:0;padding:0}#mixL li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 34px 34px 30px;align-items:center;gap:4px 6px}#mixL.solo1 li{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 34px 30px}#mixL button{padding:0;font-weight:500;font-size:16px;text-align:left;line-height:1.15;min-height:44px}#mixL [data-m=show]{overflow-wrap:anywhere;font-size:15.500px}#mixL .me [data-m=show]{font-weight:700;box-shadow:inset 4px 0 var(--gold);padding-left:10px;border-radius:0}#mixL small{display:block;color:var(--red);font-size:13px}#mixL li>input{width:100%;accent-color:var(--stage);height:32px}#mixL li>button+button,#mixL input~button{display:grid;place-items:center;color:var(--stage)}#mixL [data-m=focus][aria-pressed=true]{background:var(--gold);color:#2a1c00;min-height:34px;border-radius:9px}#mixL [data-m=focus]:not([aria-pressed=true]),#mixL [data-m=more]{color:#5b7076}#mixL [data-m=more][aria-expanded=true] svg{transform:rotate(180deg)}#mixL .off>input{opacity:.35}#mixL .off [data-m=show]{color:#5b7076}#mixL .off [data-m=mute]{color:var(--red)}
-.xt{grid-column:1/-1;background:#eff4f5;border-radius:10px;padding:2px 10px;margin-bottom:6px}
-#mixDlg summary{display:flex;align-items:center;gap:10px;min-height:46px;font-weight:600;cursor:pointer;list-style:none}#mixDlg summary::-webkit-details-marker{display:none}#mixDlg summary::after{content:"";width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);margin:0 6px 0 auto}#mixDlg [open]>summary::after{transform:rotate(-135deg) translate(-2px,-2px)}#mixDlg summary span{font-weight:400;font-size:14px;color:var(--soft);margin-left:auto}#mixDlg summary span+*,#mixDlg summary:has(span)::after{margin-left:0}
-#mixDlg details{border-top:1px solid var(--line)}.op{padding-bottom:8px}.op p{margin:0 0 4px;font-size:14px}
-.op label,.vol{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:16px}.op select{height:40px;border:1.500px solid #8fb0b6;border-radius:9px;padding:0 8px;background:#fff;max-width:60%}.op input[type=checkbox]{appearance:none;-webkit-appearance:none;width:42px;height:25px;border-radius:13px;margin:0;flex:none;cursor:pointer;background:radial-gradient(circle 9px at 13px 50%,#fff 97%,#0000) #8aa1a6}.op input[type=checkbox]:checked{background:radial-gradient(circle 9px at 29px 50%,#fff 97%,#0000) var(--stage)}
-.rg{flex-wrap:wrap;gap:0 10px!important}.rg input{flex:1 1 150px;accent-color:var(--stage);height:32px}.op .rg input{flex-basis:100%}.rg output{color:var(--soft);font-variant-numeric:tabular-nums}
-.tri{display:flex;gap:2px;padding:3px;border-radius:11px;background:#e7eff0}.tri label{flex:1;min-height:38px;justify-content:center}.tri input{position:absolute;opacity:0}.tri span{flex:1;text-align:center;font-weight:600;font-size:15px;color:var(--soft);padding:8px 0;border-radius:8px}.tri input:checked+span{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0003}.tri input:focus-visible+span{outline:3px solid var(--gold)}
-.lk,.op label.lk{display:inline-flex;align-items:center;min-height:44px;padding:0 2px;font-weight:600;font-size:15px;color:var(--stage);cursor:pointer;width:auto;justify-content:flex-start}#trGo{width:100%;margin-top:6px}#big{border-top:1px solid var(--line);width:100%;border-radius:0}
+#mixDlg{position:fixed;inset:auto 0 calc(66px + env(safe-area-inset-bottom)) 0;margin:0 auto;width:min(480px,100vw);height:min(62vh,560px);max-height:none;padding:0;border-radius:18px 18px 0 0;box-shadow:0 -8px 40px #0007;z-index:5;overflow:hidden}#mixDlg[open]{display:flex;flex-direction:column}
+.land #mixDlg{inset:0 0 50px auto;height:auto;width:min(420px,60vw);border-radius:18px 0 0 0}
+@media(min-width:900px) and (min-height:521px){#mixDlg{margin-right:16px;height:min(70vh,640px)}}
+.mh{display:flex;align-items:center;gap:6px;padding:10px 8px 8px 14px;flex:none;border-bottom:1px solid var(--line)}.mh .tri{flex:1}.ix{width:44px;padding:0;display:grid;place-items:center;color:var(--soft)}
+.pane{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 18px}
+.op h2{font:700 13px/1 Figtree,system-ui,sans-serif;color:var(--soft);margin:0;padding:18px 0 6px;border-top:1px solid var(--line)}.op h2:first-child{border:0;padding-top:12px}*+.op h2{margin-top:0}.op .tri+label{margin-top:6px}
+.cap{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:14px;color:var(--soft);border-top:1px solid var(--line);margin-top:4px}.cap .lk{padding:0 4px}
+#mixL{list-style:none;margin:0;padding:0}#mixL li{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 44px 32px;align-items:center;column-gap:4px;padding:3px 0;border-top:1px solid var(--line)}
+#mixL .hn{width:40px;height:44px;grid-row:1/3;display:grid;place-items:center;pointer-events:none}#mixL .hn>*{display:none}#mixL .hn>svg:first-child{display:block;width:40px;max-height:40px;overflow:visible}
+#mixL [data-m=show]{grid-column:2;grid-row:1;text-align:left;padding:2px 6px;min-height:28px;font-weight:600;font-size:15px;line-height:1.15;overflow-wrap:anywhere;border-radius:6px}#mixL .me{box-shadow:-16px 0 0 #fff6de,16px 0 0 #fff6de;background:#fff6de;clip-path:inset(0 -16px)}#mixL .me [data-m=show]{font-weight:700}
+#mixL .warn{grid-column:2/-1;color:var(--red);font-size:13px;padding-left:6px}
+#mixL li>input{grid-column:2;grid-row:2;margin:0 6px;width:calc(100% - 12px);height:30px}
+#mixL .ix{grid-row:1/3;color:var(--stage)}#mixL [data-m=focus]{grid-column:3}#mixL [data-m=mute]{grid-column:4}#mixL [data-m=more]{grid-column:5;width:32px;color:var(--soft)}#mixL [data-m=more][aria-expanded=true] svg{transform:rotate(180deg)}
+#mixL [data-m=focus]:not([aria-pressed=true]){color:var(--soft)}#mixL [data-m=focus][aria-pressed=true]{background:var(--gold);color:#2a1c00}#mixL [data-m=mute][aria-pressed=true]{background:#fbe6e1;color:var(--red)}
+#mixL .off .hn{opacity:.35;filter:grayscale(1)}#mixL .off>input{opacity:.4}#mixL .off [data-m=show]{color:var(--soft)}
+#mixL.one li{grid-template-columns:44px minmax(0,1fr) auto}#mixL.one [data-m=show]{grid-row:1/3}#mixL.one select{grid-row:1/3}#mixL.one .me{box-shadow:none}#mixL.one select{max-width:none}
+.xt{grid-column:2/-1;padding:0 4px 2px 6px}
+.op p{margin:0 0 6px;font-size:14px}
+.op label,.vol{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;font-size:16px}.op select{height:44px;border:1.500px solid #8fb0b6;border-radius:10px;padding:0 8px;background:#fff;max-width:62%}
+.op input[type=checkbox]{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;margin:0;flex:none;cursor:pointer;background:radial-gradient(circle 11px at 14px 50%,#fff 96%,#0000) #7f979c}.op input[type=checkbox]:checked{background:radial-gradient(circle 11px at 32px 50%,#fff 96%,#0000) var(--stage)}
+.op input[type=range]{appearance:none;-webkit-appearance:none;height:34px;background:linear-gradient(90deg,var(--stage) var(--p,50%),#d3dfe1 0) center/100% 5px no-repeat;border-radius:3px;cursor:pointer;touch-action:pan-y}.op input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid var(--stage);box-shadow:0 1px 3px #0004}.op input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--stage)}.op input[type=range]::-moz-range-track{background:none}
+.rg{flex-wrap:wrap;gap:0 14px!important;padding-top:6px}.rg input{flex:1 1 100%;margin:0}.vol input{flex:1 1 150px}.rg output{color:var(--soft);font-variant-numeric:tabular-nums}
+.tri{display:flex;gap:2px;padding:3px;border-radius:12px;background:#e3edee}.tri label{flex:1;min-height:42px;justify-content:center}.tri input{position:absolute;opacity:0}.tri span,.tri button{flex:1;text-align:center;font-weight:600;font-size:15px;color:#46595e;padding:9px 0;border-radius:9px}.tri button{min-height:42px;padding:0}.tri input:checked+span,.tri [aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0003}.tri input:focus-visible+span{outline:3px solid var(--gold)}
+.four{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}.four label{display:grid;justify-content:stretch;align-items:stretch;gap:2px;font-size:14px;color:var(--soft)}.four select{max-width:none;width:100%;color:var(--ink);font-size:16px}
+.stp{display:flex;align-items:center;gap:10px}.stp span{flex:1;text-align:center}.stp small{display:block;color:var(--soft);font-size:14px}.stp button{width:48px;height:48px;padding:0;background:#e3edee;font-size:24px;font-weight:700}
+.lk,.op label.lk{display:inline-flex;align-items:center;min-height:44px;padding:0 2px;font-weight:600;font-size:15px;color:var(--stage);cursor:pointer;width:auto;justify-content:flex-start}#trGo{width:100%;margin:6px 0 14px;min-height:48px}#big{border-top:1px solid var(--line);width:100%;border-radius:0;margin-top:10px}
+#bub{position:absolute;top:-52px;background:var(--ink);color:#fff;border-radius:9px;padding:6px 11px;font-weight:600;font-size:15px;transform:translateX(-50%);pointer-events:none;white-space:nowrap;z-index:3}
+#grow{position:absolute;right:8px;top:8px;color:#9cc6cd;pointer-events:none}.close #grow,.land #grow{display:none}
 #pct sup{color:var(--gold);font-size:13px;line-height:0}
 #play{--cur:var(--gold);--cur2:#ffd67a}#play[data-tint=subtle]{--cur:#d3dfe2;--cur2:#dbe5e7}#play[data-tint=blue]{--cur:#8cc4ff;--cur2:#a9d2ff}#play[data-tint=green]{--cur:#8fdca4;--cur2:#a8e5b8}.mus .cur{fill:var(--cur)!important}.fs>i{background:var(--cur2)!important}.playing .vanish .cur,.playing .vanish .fs>i{visibility:hidden}
 #play.side #sheet{overflow:auto hidden;display:flex;align-items:center}#play.side #lines{margin:0;max-width:none;padding-bottom:0}#play.side .mus{max-width:none}#play.side.score #sheet{overflow:auto;align-items:flex-start}#play.side.close #sheet{flex:none}#play.side .fs,#play.side .fs>div{width:max-content}#play.side .fs button{position:sticky;left:0;width:max-content;background:#ffffffd9}#play.side .fs .me{background:var(--gold)}
@@ -218,11 +237,11 @@ dialog .wide{position:sticky;bottom:-20px;background:var(--paper);padding:10px 0
 #credit{font-size:13px;margin:0}
 </style>
 <dialog id="openDlg"><h2>Open music</h2>
-  <div id="drop"><input id="file" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,application/pdf"><label for="file" class="main">Choose PDF or MusicXML</label><p>One part, a full score, a choir score, or several parts of the same piece chosen together, saved from MuseScore, Sibelius, Finale or similar. Photos and scans can't be read yet.</p></div>
+  <div id="drop"><input id="file" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,application/pdf"><label for="file" class="main">Choose PDF or MusicXML</label><p>One part, a full score, a choir score, or several parts of the same piece chosen together, saved from MuseScore, Sibelius, Finale or similar. Photos and scans can't be read yet. Your scores stay on this device.</p></div>
   <p id="err" role="alert" hidden></p><ul id="lib"></ul>
-  <p id="credit">Scores stay on this device. Instrument recordings: tonejs-instruments. Woodwind fingerings: Woodwind Fingering Guide. Music symbols: Bravura (SIL OFL).</p>
+  <p id="credit">Instrument recordings: tonejs-instruments. Woodwind fingerings: Woodwind Fingering Guide. Music symbols: Bravura (SIL OFL).</p>
   <div class="end"><button data-close>Close</button></div></dialog>
-<dialog id="setupDlg"><h2>Setup</h2>
+<dialog id="setupDlg"><h2>Instrument, clef and tempo</h2>
   <div class="row" id="partRow" hidden><label for="part">Part to show</label><select id="part"></select></div>
   <div class="row"><label for="inst">Instrument</label><select id="inst"></select></div>
   <p id="chart"></p>
@@ -231,20 +250,29 @@ dialog .wide{position:sticky;bottom:-20px;background:var(--paper);padding:10px 0
   <div class="row"><label for="oct">Octave</label><select id="oct"><option value="auto">Automatic, to suit the instrument</option><option value="0">As printed</option><option value="1">One octave higher</option><option value="-1">One octave lower</option><option value="-2">Two octaves lower</option></select><small id="octNote"></small></div>
   <label class="tick"><input type="checkbox" id="follow"><span>Follow the markings: dynamics, accents, slurs, fermatas and tempo changes. Turn this off to practise at an even volume and speed.</span></label>
   <div class="row" id="voiceRow"><label for="voice">Where the line divides</label><select id="voice"><option value="hi">Play the upper notes</option><option value="lo">Play the lower notes</option></select></div>
-  <div class="row"><label for="bpm">Full-speed tempo (quarter notes a minute)</label><select id="bpm"></select></div>
+  <div class="row"><label for="bpm">Full-speed tempo (crotchets a minute)</label><select id="bpm"></select></div>
   <div class="end"><button data-close class="main">Done</button></div></dialog>
-<dialog id="mixDlg" aria-label="Mixer and player options"><div id="hear" role="group" aria-label="Who plays"><button data-h="">Everyone</button><button data-h="me">Only me</button><button data-h="others">Without me</button></div>
-  <label class="rg vol">Volume<input type="range" data-o="mas" min="0" max="130" step="1"></label>
-  <details name="mx" open><summary>Instruments</summary><div class="op"><ul id="mixL"></ul><input id="addFile" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,application/pdf"><label for="addFile" class="lk">Add parts</label></div></details>
-  <details name="mx"><summary>Metronome and count-in<span id="oMet"></span></summary><div class="op"><label class="rg">Click volume<input type="range" data-o="mvol" min="0" max="130" step="1"></label><label>Click<select data-o="beat"><option value="all">On every beat</option><option value="down">First beat of the bar</option></select></label><label>Count-in<select data-o="count"><option value="off">Off</option><option value="start">Before playing</option><option value="loop">Before every loop</option></select></label><label>Length of count-in<select data-o="cbars" data-n="1"><option value="1">1 bar</option><option value="2">2 bars</option><option value="3">3 bars</option></select></label></div></details>
-  <details name="mx"><summary>Speed training<span id="oTr"></span></summary><div class="op"><p id="trWhat"></p><label>Start at<select id="trA"></select></label><label>Finish at<select id="trB"></select></label><label>Change by<select id="trS"><option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option></select></label><label>Play each speed<select id="trN"><option value="1">Once</option><option value="2" selected>2 times</option><option value="3">3 times</option><option value="4">4 times</option></select></label><label>Count in each time<input type="checkbox" id="trC"></label><button id="trGo" class="main"></button></div></details>
-  <details name="mx"><summary>Appearance</summary><div class="op"><label>Fingerings<input type="checkbox" data-o="fing"></label><label>Note names<input type="checkbox" data-o="names"></label><label>Colour each note<input type="checkbox" data-o="color"></label><label>Resting parts in the score<input type="checkbox" data-o="empty"></label><label>Title<input type="checkbox" data-o="title"></label><label>Write out repeats<input type="checkbox" data-o="repeats"></label><label>Bar numbers<select data-o="num"><option value="off">Hidden</option><option value="line">Every line</option><option value="bar">Every bar</option></select></label><label>Part names in the score<select data-o="labels"><option value="off">Hidden</option><option value="first">First line</option><option value="all">Every line</option></select></label></div></details>
-  <details name="mx"><summary>Layout<span id="oLay"></span></summary><div class="op"><div class="tri" role="radiogroup" aria-label="Layout"><label><input type="radio" name="lay" data-o="layout" value="scroll"><span>Scroll</span></label><label><input type="radio" name="lay" data-o="layout" value="paged"><span>Paged</span></label><label><input type="radio" name="lay" data-o="layout" value="side"><span>Sideways</span></label></div><label class="rg">Zoom<output id="oZoom"></output><input type="range" data-o="zoom" min="60" max="180" step="5"></label><label class="rg">Width<output id="oWide"></output><input type="range" data-o="width" min="50" max="100" step="5"></label><button id="fit" class="lk">Fit to screen</button></div></details>
-  <details name="mx"><summary>Key<span id="oKey"></span></summary><div class="op"><label class="rg">Lower or higher, half a tone a step<input type="range" data-o="ks" min="-12" max="12" step="1"></label><label>Show at concert pitch<input type="checkbox" data-o="conc"></label></div></details>
-  <details name="mx"><summary>Playhead<span id="oHead"></span></summary><div class="op"><label>Style<select data-o="head"><option value="small">Small box</option><option value="line">Line</option><option value="wide">Wide box</option><option value="hide">Hidden while playing</option></select></label><label>Colour<select data-o="tint"><option value="gold">Gold</option><option value="subtle">Subtle</option><option value="blue">Blue</option><option value="green">Green</option></select></label><label>Scrolling<select data-o="follow"><option value="need">Only when needed</option><option value="top">Keep near the top</option><option value="middle">Keep in the middle</option><option value="off">Never scroll</option></select></label></div></details>
-  <details name="mx"><summary>Sound delay<span id="oLag"></span></summary><div class="op"><label>Set automatically<input type="checkbox" data-o="lagAuto"></label><div id="lagRow"><label class="rg">If the notes light up too early, for example on Bluetooth, raise this<input type="range" data-o="lag" min="0" max="600" step="10"></label></div></div></details>
-  <button id="big" class="lk">Full screen</button></dialog>
-<dialog id="menuDlg"><h2>More</h2><div class="menu"><button id="voicesBtn" hidden>Who plays which voice</button><button id="checkBtn">Check the notes</button><button id="setupBtn">Setup</button><button id="save">Save this part as PDF</button><button id="saveAll" hidden>Save all parts as PDF</button></div><div class="end"><button data-close>Close</button></div></dialog>
+<dialog id="mixDlg" aria-label="Mixer">
+  <div class="mh"><div class="tri" id="mixTabs" role="tablist"><button role="tab" id="mt0" data-tab="mix" aria-controls="mp0">Mixer</button><button role="tab" id="mt1" data-tab="prac" aria-controls="mp1">Practice</button><button role="tab" id="mt2" data-tab="look" aria-controls="mp2">View</button></div><button id="mixX" class="ix" aria-label="Close the mixer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="pane op" id="mp0" role="tabpanel" aria-labelledby="mt0">
+    <label class="rg vol"><b>Volume</b><input type="range" data-o="mas" min="0" max="130" step="1"></label>
+    <div class="cap"><span id="mixN" role="status"></span><button id="mixAll" class="lk" hidden>Reset</button></div>
+    <ul id="mixL"></ul><input id="addFile" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,application/pdf"><label for="addFile" class="lk add">+ Add parts</label>
+  </div>
+  <div class="pane op" id="mp1" role="tabpanel" aria-labelledby="mt1" hidden>
+    <h2>Metronome</h2><label>Click while playing<input type="checkbox" id="metC"></label><label class="rg">Click volume<input type="range" data-o="mvol" min="0" max="130" step="1"></label><label>Click on<select data-o="beat"><option value="all">Every beat</option><option value="down">First beat of the bar</option></select></label>
+    <h2>Count-in</h2><label>Count in<select data-o="count"><option value="off">Off</option><option value="start">Before playing</option><option value="loop">Before every loop</option></select></label><label id="cbRow">Length<select data-o="cbars" data-n="1"><option value="1">1 bar</option><option value="2">2 bars</option><option value="3">3 bars</option></select></label>
+    <h2>Speed training</h2><p id="trWhat"></p><div class="four"><label>Start at<select id="trA"></select></label><label>Finish at<select id="trB"></select></label><label>Change by<select id="trS"><option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option></select></label><label>Each speed<select id="trN"><option value="1">Once</option><option value="2" selected>2 times</option><option value="3">3 times</option><option value="4">4 times</option></select></label></div><label>Count in each time<input type="checkbox" id="trC"></label><button id="trGo" class="main"></button>
+    <h2>Key</h2><div class="stp"><button id="ksDn" aria-label="Lower by half a tone">−</button><span role="status"><b id="oKey"></b><small id="oKs"></small></span><button id="ksUp" aria-label="Raise by half a tone">+</button></div>
+  </div>
+  <div class="pane op" id="mp2" role="tabpanel" aria-labelledby="mt2" hidden>
+    <h2>Layout</h2><div class="tri" role="radiogroup" aria-label="Layout"><label><input type="radio" name="lay" data-o="layout" value="scroll"><span>Scroll</span></label><label><input type="radio" name="lay" data-o="layout" value="paged"><span>Paged</span></label><label><input type="radio" name="lay" data-o="layout" value="side"><span>Sideways</span></label></div><label class="rg">Zoom<output id="oZoom"></output><input type="range" data-o="zoom" min="60" max="180" step="5"></label><label class="rg">Width<output id="oWide"></output><input type="range" data-o="width" min="50" max="100" step="5"></label><button id="fit" class="lk">Fit to screen</button>
+    <h2>On the music</h2><label>Fingerings<input type="checkbox" data-o="fing"></label><label>Note names<input type="checkbox" data-o="names"></label><label>Colour each note<input type="checkbox" data-o="color"></label><label>Show at concert pitch<input type="checkbox" data-o="conc"></label><label>Write out repeats<input type="checkbox" data-o="repeats"></label><label>Resting parts in the score<input type="checkbox" data-o="empty"></label><label>Title<input type="checkbox" data-o="title"></label><label>Bar numbers<select data-o="num"><option value="off">Hidden</option><option value="line">Every line</option><option value="bar">Every bar</option></select></label><label>Part names in the score<select data-o="labels"><option value="off">Hidden</option><option value="first">First line</option><option value="all">Every line</option></select></label>
+    <h2>Playhead</h2><label>Style<select data-o="head"><option value="small">Small box</option><option value="line">Line</option><option value="wide">Wide box</option><option value="hide">Hidden while playing</option></select></label><label>Colour<select data-o="tint"><option value="gold">Gold</option><option value="subtle">Subtle</option><option value="blue">Blue</option><option value="green">Green</option></select></label><label>Scrolling<select data-o="follow"><option value="need">Only when needed</option><option value="top">Keep near the top</option><option value="middle">Keep in the middle</option><option value="off">Never scroll</option></select></label>
+    <h2>Sound delay</h2><label>Set automatically<input type="checkbox" data-o="lagAuto"></label><div id="lagRow"><label class="rg">Raise this if notes light up too early, as on Bluetooth<output id="oLag"></output><input type="range" data-o="lag" min="0" max="600" step="10"></label></div>
+    <button id="big" class="lk">Full screen</button>
+  </div></dialog>
+<dialog id="menuDlg"><h2>More</h2><div class="menu"><button id="voicesBtn" hidden>Who plays which voice</button><button id="checkBtn">Check the notes</button><button id="setupBtn">Instrument, clef and tempo</button><button id="save">Save this part as PDF</button><button id="saveAll" hidden>Save all parts as PDF</button></div><div class="end"><button data-close>Close</button></div></dialog>
 <dialog id="asDlg"><h2>Who plays what?</h2><p id="asT"></p>
   <div class="pre"><button data-set="small">Small group</button><button data-set="full">Brass band</button><button data-set="wind">Wind band</button><button data-set="sax">Saxophones</button><button data-set="last">My last set</button></div>
   <ul id="asL"></ul>
