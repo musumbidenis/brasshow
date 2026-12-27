@@ -157,7 +157,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 #ed>div{max-width:900px;margin:0 auto 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #ed button{background:#ffffff1a;padding:0 11px;font-weight:600;font-size:15px;min-width:44px}
 #ed button[aria-pressed=true]{background:var(--gold);color:#2a1c00}
-@media(max-width:560px){#ed>div{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:5px}#ed>div>*{flex:none}#ed>div>span:first-child{position:sticky;left:0;background:var(--deep);z-index:1;padding:11px 6px 11px 0}#ed>div:not(:first-child){-webkit-mask-image:linear-gradient(90deg,#000 88%,#0000);mask-image:linear-gradient(90deg,#000 88%,#0000);padding-right:34px}#ed>div:first-child>strong{flex:1}}
+@media(max-width:560px){#ed>div{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:5px}#ed>div>*{flex:none}#ed>div>span:first-child{position:sticky;left:0;background:var(--deep);z-index:1;padding:0 6px 0 0;align-self:stretch;display:flex;align-items:center;box-shadow:-2px 0 0 var(--deep)}#ed>div:not(:first-child){-webkit-mask-image:linear-gradient(90deg,#000 88%,#0000);mask-image:linear-gradient(90deg,#000 88%,#0000);padding-right:34px}#ed>div:first-child>strong{flex:1}}
 #ed strong{font:800 19px Besley,Georgia,serif;margin-right:auto}
 #ed span{font-size:14px;color:#a9c9cf;width:62px}
 #ed select{background:#ffffff1c;border:0;border-radius:8px;height:44px;padding:0 8px}#ed option{color:#111}
@@ -234,13 +234,15 @@ dialog .end button{font-weight:600}
 dialog .wide{position:sticky;bottom:-20px;background:var(--paper);padding:10px 0 20px;margin-bottom:-20px;border-top:1px solid var(--line)}.wide .main{flex:1;min-height:50px}.wide .out{border:1.500px solid var(--ink);min-height:50px;padding:0 20px}
 .cm{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}.cm.hi{border:2px solid var(--gold)}.cm>div{padding-top:8px}
 #cmBar{position:relative;height:30px;border-radius:9px;margin:8px 0 6px;background:linear-gradient(90deg,#d5dfe1 0 8%,#a9cdd2 8% 80%,#d5dfe1 80%)}#cmR{position:absolute;top:5px;bottom:5px;border-radius:6px;background:var(--stage)}#cmO{margin-top:6px}#cmO button{flex:1;justify-content:center}
-#credit{font-size:13px;margin:0}
+#credit{font-size:13px;margin:0}#backBtn{margin-right:auto}#offT{font-size:14px;margin:0 4px 4px}
+#toast[data-tap]{cursor:pointer;text-decoration:underline}
+#sheet{touch-action:pan-x pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.mus .lpv{fill:#f5bb3570}.picking #sheet{cursor:col-resize}
 </style>
 <dialog id="openDlg"><h2>Open music</h2>
-  <div id="drop"><input id="file" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,application/pdf"><label for="file" class="main">Choose PDF or MusicXML</label><p>One part, a full score, a choir score, or several parts of the same piece chosen together, saved from MuseScore, Sibelius, Finale or similar. Photos and scans can't be read yet. Your scores stay on this device.</p></div>
+  <div id="drop"><input id="file" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,.txt,application/pdf,text/plain"><label for="file" class="main">Choose PDF or MusicXML</label><p>One part, a full score, a choir score, or several parts chosen together, saved from MuseScore, Sibelius, Finale or similar. Photos and scans can't be read yet.</p><p>Scores sent from this app open here too. They stay on this device.</p></div>
   <p id="err" role="alert" hidden></p><ul id="lib"></ul>
   <p id="credit">Instrument recordings: tonejs-instruments. Woodwind fingerings: Woodwind Fingering Guide. Music symbols: Bravura (SIL OFL).</p>
-  <div class="end"><button data-close>Close</button></div></dialog>
+  <div class="end"><button id="backBtn" class="lk" hidden>Back up all scores</button><button data-close>Close</button></div></dialog>
 <dialog id="setupDlg"><h2>Instrument, clef and tempo</h2>
   <div class="row" id="partRow" hidden><label for="part">Part to show</label><select id="part"></select></div>
   <div class="row"><label for="inst">Instrument</label><select id="inst"></select></div>
@@ -272,7 +274,7 @@ dialog .wide{position:sticky;bottom:-20px;background:var(--paper);padding:10px 0
     <h2>Sound delay</h2><label>Set automatically<input type="checkbox" data-o="lagAuto"></label><div id="lagRow"><label class="rg">Raise this if notes light up too early, as on Bluetooth<output id="oLag"></output><input type="range" data-o="lag" min="0" max="600" step="10"></label></div>
     <button id="big" class="lk">Full screen</button>
   </div></dialog>
-<dialog id="menuDlg"><h2>More</h2><div class="menu"><button id="voicesBtn" hidden>Who plays which voice</button><button id="checkBtn">Check the notes</button><button id="setupBtn">Instrument, clef and tempo</button><button id="save">Save this part as PDF</button><button id="saveAll" hidden>Save all parts as PDF</button></div><div class="end"><button data-close>Close</button></div></dialog>
+<dialog id="menuDlg"><h2>More</h2><div class="menu"><button id="voicesBtn" hidden>Who plays which voice</button><button id="checkBtn">Check the notes</button><button id="setupBtn">Instrument, clef and tempo</button><button id="save">Save this part as PDF</button><button id="saveAll" hidden>Save all parts as PDF</button><button id="shareBtn">Send this score to another player</button><button id="inst2" hidden>Add to the home screen</button></div><p id="offT" hidden></p><div class="end"><button data-close>Close</button></div></dialog>
 <dialog id="asDlg"><h2>Who plays what?</h2><p id="asT"></p>
   <div class="pre"><button data-set="small">Small group</button><button data-set="full">Brass band</button><button data-set="wind">Wind band</button><button data-set="sax">Saxophones</button><button data-set="last">My last set</button></div>
   <ul id="asL"></ul>

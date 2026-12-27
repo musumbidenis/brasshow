@@ -1,0 +1,16 @@
+/* Keeps the app on the device so it opens and plays without internet.
+   Pages come from the saved copy at once; a newer version is fetched behind it and used next time. */
+const CORE='bpa-core-1', KEEP='bpa-keep-1';
+const FILES=['./','app.js','audio.js','engrave.js','instruments.js','music.js','reader.js','symbols.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const url=f=>new URL(f,self.registration.scope).href, isHome=u=>u===url('./')||u===url('index.html');
+self.addEventListener('install',e=>e.waitUntil(caches.open(CORE).then(c=>c.addAll(FILES.map(f=>new Request(url(f),{cache:'reload'})))).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{ for(const k of await caches.keys()) if(k.startsWith('bpa-')&&k!==CORE&&k!==KEEP) await caches.delete(k); await self.clients.claim(); })()));
+/* look for a newer version: take all of it or none of it */
+let busy=null; const update=()=>busy||(busy=(async()=>{ const c=await caches.open(CORE); const got=await Promise.all(FILES.map(async f=>{ const r=await fetch(url(f),{cache:'no-cache'}); if(!r.ok) throw 0; const old=await c.match(url(f)), a=await r.clone().arrayBuffer(), b=old&&await old.arrayBuffer(); const x=new Uint8Array(a),y=b&&new Uint8Array(b); return {f,r,same:!!y&&x.length===y.length&&x.every((v,i)=>v===y[i])}; })); const n=got.filter(g=>!g.same); await Promise.all(n.map(g=>c.put(url(g.f),g.r))); if(n.length) for(const w of await self.clients.matchAll()) w.postMessage('new'); })().catch(()=>{}).finally(()=>{ busy=null; }));
+/* sounds and the PDF tools, a few at a time */
+async function stock(list,to){ const c=await caches.open(KEEP); let ok=true; const q=list.slice(); await Promise.all([0,1,2].map(async()=>{ while(q.length){ const u=q.shift(); try{ if(await c.match(u)) continue; const r=await fetch(u); if(!r.ok) throw 0; await c.put(u,r); }catch(e){ ok=false; } } })); if(to) to.postMessage(ok?'ready':'partial'); }
+self.addEventListener('message',e=>{ if(e.data&&e.data.stock) e.waitUntil(stock(e.data.stock,e.source)); });
+self.addEventListener('fetch',e=>{ const q=e.request,u=q.url.split(/[?#]/)[0]; if(q.method!=='GET') return;
+  if(q.mode==='navigate'&&isHome(u)){ e.respondWith(caches.open(CORE).then(c=>c.match(url('./'))).then(r=>r||fetch(q))); e.waitUntil(update()); return; }
+  if(FILES.some(f=>url(f)===u)){ e.respondWith(caches.open(CORE).then(c=>c.match(u)).then(r=>r||fetch(q))); return; }
+  if(u.startsWith(url('samples/'))||/^https:\/\/(cdnjs\.cloudflare\.com|fonts\.(googleapis|gstatic)\.com)\//.test(u)) e.respondWith(caches.open(KEEP).then(async c=>{ const h=await c.match(q.url); if(h) return h; const r=await fetch(q); if(r.ok||r.type==='opaque') c.put(q.url,r.clone()).catch(()=>{}); return r; })); });

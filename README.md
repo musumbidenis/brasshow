@@ -60,6 +60,10 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 - Open a full score, a score with its parts, or choose several part files together. They play as one band on one clock.
 - Pick the part to show from the list, or press **Full score** to see every staff with a moving line.
 - **Mixer** has three tabs. Mixer sets volume, mute and focus for each part and adds more part files. Practice holds the metronome, count-in, speed training and key. View holds the layout, what shows on the music, the playhead and the sound delay.
+- **Loop**: press and hold a bar, then drag to the last one. With a mouse, just drag.
+- **Zoom**: pinch the music with two fingers.
+- **Send this score to another player** (in the menu) and **Back up all scores** (in Open) make a text file that holds the scores with every correction. Open it in the app like any other score.
+- **Without internet**: after one visit with a connection, the website works offline. `sw.js` lists the files it keeps, so add any new file of the app there.
 - Repeats, jumps, tempo marks and pauses found in any part apply to all parts.
 - Full scores written at concert pitch are recognised by comparing the key signatures of the parts.
 - Percussion staves are left out. Scans and photos can't be read.
