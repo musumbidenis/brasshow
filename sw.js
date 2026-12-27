@@ -1,7 +1,7 @@
 /* Keeps the app on the device so it opens and plays without internet.
    Pages come from the saved copy at once; a newer version is fetched behind it and used next time. */
 const CORE='bpa-core-1', KEEP='bpa-keep-1';
-const FILES=['./','app.js','audio.js','engrave.js','instruments.js','music.js','reader.js','symbols.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const FILES=['./','app.js','audio.js','engrave.js','instruments.js','music.js','reader.js','symbols.js','lame.min.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 const url=f=>new URL(f,self.registration.scope).href, isHome=u=>u===url('./')||u===url('index.html');
 self.addEventListener('install',e=>e.waitUntil(caches.open(CORE).then(c=>c.addAll(FILES.map(f=>new Request(url(f),{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{ for(const k of await caches.keys()) if(k.startsWith('bpa-')&&k!==CORE&&k!==KEEP) await caches.delete(k); await self.clients.claim(); })()));

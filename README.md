@@ -61,6 +61,7 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 - Pick the part to show from the list, or press **Full score** to see every staff with a moving line.
 - **Mixer** has three tabs. Mixer sets volume, mute and focus for each part and adds more part files. Practice holds the metronome, count-in, speed training and key. View holds the layout, what shows on the music, the playhead and the sound delay.
 - **Save as PDF with fingerings** (in the menu) sets this part, or every part, out afresh on A4: long rests gathered, lines and pages evenly filled, each part on its own page. Where the file was a PDF, the fingerings can go onto its own pages instead.
+- **Save as audio** (in the menu) makes an MP3 of this part or the whole band, or a zip with one MP3 for each part, at any speed, with or without the metronome. The MP3 encoder is lamejs (LGPL, see `lamejs-LICENSE.txt`).
 - **Loop**: press and hold a bar, then drag to the last one. With a mouse, just drag.
 - **Zoom**: pinch the music with two fingers.
 - **Send this score to another player** (in the menu) and **Back up all scores** (in Open) make a text file that holds the scores with every correction. Open it in the app like any other score.
