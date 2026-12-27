@@ -37,11 +37,11 @@ nav{background:var(--deep);padding:0 14px 10px;flex:none}
 #seg button{flex:1;min-height:42px;border-radius:9px;font-weight:700;font-size:15px;color:#c5dde1;padding:0 12px;white-space:nowrap}
 #seg button[aria-pressed=true]{background:#fff;color:var(--ink)}
 .checking nav{display:none}
-.land header{padding:3px 8px 3px 14px}#title{font:inherit;color:inherit;min-height:28px;height:28px;padding:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border-radius:4px}#title:disabled{opacity:1}
+.land header{padding:3px 8px 3px 14px}#titleBtn{font:inherit;color:inherit;height:36px;min-height:36px;margin:-4px 0;padding:0;max-width:100%;display:flex;align-items:center;gap:8px;text-align:left;border-radius:6px}#title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}#titleBtn svg{flex:none;opacity:.75}
 .land header>div{display:flex;gap:12px;align-items:center}.land #partQ{margin:0;max-width:210px}
 body.land{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr}.land nav{padding:4px 8px 4px 0;grid-column:2}.land header{grid-column:1}.land main{grid-column:1/-1;min-height:0}.land #seg button{min-height:40px;padding:0 14px}
 </style>
-<header><div><h1><button id="title">Brass Play-Along</button></h1><p id="sub"></p><select id="partQ" aria-label="Part to show" hidden></select></div><button id="openBtn" class="main">Open</button><button id="menuBtn" aria-label="More"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><b id="badN" hidden></b></button></header>
+<header><div><h1><button id="titleBtn" title="Edit the title and names"><span id="title">Brass Play-Along</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.500 4.500a2 2 0 0 1 3 3L8 19z"/></svg></button></h1><p id="sub"></p><select id="partQ" aria-label="Part to show" hidden></select></div><button id="openBtn" class="main">Open</button><button id="menuBtn" aria-label="More"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><b id="badN" hidden></b></button></header>
 <nav><div id="seg" role="group" aria-label="View" hidden><button data-v="my" aria-pressed="true">My part</button><button data-v="score" aria-pressed="false">Score</button><button data-v="stage" aria-pressed="false">Stage</button></div></nav>
 
 <style>
