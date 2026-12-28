@@ -1,0 +1,3 @@
+/* first and second endings, with their numbers in the music font */
+global.window=globalThis;const fs=require('fs');require('/home/claude/app/reader.js');require('/home/claude/app/music.js');const p=require('/home/claude/dl/node_modules/pdfjs-dist/legacy/build/pdf.js');Reader.setTemplates(eval(fs.readFileSync('/home/claude/app/symbols.js','utf8')+';SYMBOLS'));
+(async()=>{const d=await p.getDocument({data:new Uint8Array(fs.readFileSync(process.argv[2])),disableFontFace:true,verbosity:0}).promise,odd=[],s=await Reader.readPdf(d,p.OPS,{odd}),got=s.bars.map(b=>b.volta||0).join('');const ok=[got==='00120000000000',!odd.length,Music.order(s).map(i=>i+1).join()==='1,2,3,1,2,4,5,6,7,8,9,10,11,12,13,14'];console.log(' '+ok.filter(Boolean).length+'/3',got,odd.length);})();
