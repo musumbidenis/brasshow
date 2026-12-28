@@ -274,7 +274,7 @@ function readPage(pg,state,opt){ let s_=null;
     const edges=[s.x0,...bl.map(L=>(L.x0+L.x1)/2),s.x1+S], lineStart=bars.length; let ci=0; const sysId=state.sys++;
     let pend=false;
     for(let i=0;i+1<edges.length;i++){ const a=edges[i],z=edges[i+1]; if(z-a<S*.6) { if(i>0&&bl[i-1]&&bl[i-1].start) pend=true; continue; }
-      const raw=notes.filter(n=>n.x>a&&n.x<z), N=opt.perc?raw:SPL?split(raw,a,z):voices(raw), first=raw.length?raw[0].x0:z, F0=raw.filter(n=>n.x-raw[0].x<S*1.4); if(raw.some(n=>n.kind==='n')){ state.nb=(state.nb||0)+1; const C=columns(raw).filter(c=>c.some(n=>n.kind==='n')); if(C.filter(c=>c.length>1||c[0].heads.length>1).length>=C.length*.45) state.tb=(state.tb||0)+1; }
+      const raw=notes.filter(n=>n.x>a&&n.x<z), N=opt.perc?raw:SPL?split(raw,a,z):voices(raw), first=raw.length?raw[0].x0:z, F0=raw.filter(n=>n.x-raw[0].x<S*1.4); let both=false; if(raw.some(n=>n.kind==='n')){ state.nb=(state.nb||0)+1; const C=columns(raw).filter(c=>c.some(n=>n.kind==='n')); if(C.filter(c=>c.length>1||c[0].heads.length>1).length>=C.length*.45){ state.tb=(state.tb||0)+1; both=true; } }
       while(ci<clefs.length&&clefs[ci].x<first){ setClef(clefs[ci]); ci++; }
       let ka=loose.filter(q=>q.x>a&&q.x<first), hasClef=clefs.some(c=>c.x>a&&c.x<first);
       // is the last sign glued to the first note?
@@ -283,6 +283,8 @@ function readPage(pg,state,opt){ let s_=null;
       else if(hasClef&&i===0) state.key=ka.some(q=>q.key)?0:0; else if(ka.some(q=>q.key)) state.key=0;
       const tt=ts.filter(q=>q.x>a&&q.x<first+S*.1); if(tt.length>=2){ const up=tt.filter(q=>P(q.cy)>4),dn=tt.filter(q=>P(q.cy)<4); const num=l=>+l.map(q=>q.c.slice(2)).join(''); const A=num(up),B=num(dn); if(A&&[1,2,4,8,16].includes(B)) state.time=[A,B]; }
       const tc=tcom.find(q=>q.x>a&&q.x<first+S*.1); if(tc) state.time=tc.c==='timeC'?[4,4]:[2,2];
+      /* two singers with rhythms of their own seldom sound together, but their notes fill the bar twice over */
+      if(!both&&raw.some(n=>n.kind==='n')&&raw.reduce((q,n)=>q+96/n.b*(2-Math.pow(.5,n.dots)),0)>=state.time[0]*96/state.time[1]*1.8) state.tb=(state.tb||0)+1;
       const startRep=pend||(i>0&&bl[i-1]&&bl[i-1].start); pend=false;
       const mr=!N.length&&beams.find(m=>m.x0>a&&m.x1<z&&m.x1-m.x0>S*2&&Math.abs(P(m.y((m.x0+m.x1)/2))-4)<.8&&!V.some(v=>v.y1-v.y0>S*2.6&&v.y0<s.bot&&v.y1>s.top&&v.x>m.x0-1&&v.x<m.x1+1&&!lines.includes(v)));
       const rBar=N.length===1&&N[0].kind==='r'&&N[0].b===1;
@@ -321,7 +323,7 @@ function readPage(pg,state,opt){ let s_=null;
       for(let i=lineStart;i<bars.length;i++){ const c=(Math.max(bars[i].x0,l.x0)+Math.min(bars[i].x1,l.x1))/2,ov=Math.min(bars[i].x1,l.x1)-Math.max(bars[i].x0,l.x0); if(ov>(bars[i].x1-bars[i].x0)*.5) bars[i].volta=+t.u[0]; } }
     const r=v=>Math.round(v*10)/10, lim=s.bot+S*11, obs=[]; const ob=b=>{ if(b.y1>s.bot+S*.3&&b.y0<lim&&b.x1-b.x0<(s.x1-s.x0)*.8) obs.push([r(b.x0),r(b.y0),r(b.x1),r(b.y1)]); };
     pg.glyphs.forEach(g=>{ if(g.b) ob(g.b); else if(g.u.trim()) ob({x0:g.x,x1:g.x1,y0:g.y-g.size*.7,y1:g.y+g.size*.2}); }); pg.shapes.forEach(q=>ob(q.b)); pg.vl.forEach(v=>{ if(v.y1-v.y0<S*9) ob({x0:v.x-.3,x1:v.x+.3,y0:v.y0,y1:v.y1}); }); ledger.forEach(l=>ob({x0:l.x0,x1:l.x1,y0:l.y-.2,y1:l.y+.2}));
-    out.sys.push({id:sysId,page:pg.no,x0:s.x0,x1:s.x1,top:s.top,bot:s.bot,S,obs,next:ST.reduce((a,q)=>q.top>s.bot&&q.top<a?q.top:a,1e9)});
+    out.sys.push({id:sysId,page:pg.no,x0:s.x0,x1:s.x1,top:s.top,bot:s.bot,S,obs,next:ST.reduce((a,q)=>q.top>s.bot&&q.top<a?q.top:a,1e9),...(pg.limit?{lim:pg.limit}:{})});
   }
   function expression(s,group,flat,my,from){ if(!flat.length) return; const near=(x,l=flat)=>l.reduce((a,n)=>Math.abs(n.x-x)<Math.abs(a.x-x)?n:a), on=flat.filter(n=>!n.r&&!n.full), after=(x,l=flat)=>l.find(n=>n.x>=x), B=bars.slice(from);
     const edge=x=>{ let k=0,d=1e9; B.forEach((b,i)=>{ if(Math.abs(b.x0-x)<d){d=Math.abs(b.x0-x);k=i;} }); const z=B[B.length-1]; return Math.abs(z.x1-x)<d?B.length:k; };
@@ -406,7 +408,8 @@ function findParts(pages,instOf){ const secs=[]; let cur=null; pages.forEach((pg
 
 async function readPdf(doc,OPS,opt={}){
   const instOf=opt.instOf||(root.Music&&root.Music.instOf)||(()=>null), pages=[]; let images=0;
-  for(let i=1;i<=doc.numPages;i++){ if(opt.progress) opt.progress(i,doc.numPages); const page=await doc.getPage(i), pg=await extract(page,OPS); pg.no=i-1; images+=pg.images; pg.sv=staves(pg); pg.groups=systems(pg.sv); pg.L=pageLines(pg); pages.push(pg); if(page.cleanup) page.cleanup(); }
+  const want=opt.range||Array.from({length:doc.numPages},(_,p)=>({p})), keep=opt.cache;
+  for(let q=0;q<want.length;q++){ const {p,y0,y1}=want[q]; if(opt.progress) opt.progress(q+1,want.length); let pg=keep&&keep.get(p); if(!pg){ const page=await doc.getPage(p+1); pg=await extract(page,OPS); if(keep){ keep.set(p,pg); if(keep.size>2) keep.delete(keep.keys().next().value); } if(page.cleanup) page.cleanup(); } pg=y0===undefined&&y1===undefined?pg:cut(pg,y0??-1e9,y1??1e9); pg.no=p; images+=pg.images; pg.sv=staves(pg); pg.groups=systems(pg.sv); pg.L=pageLines(pg); pages.push(pg); }
   const F=findParts(pages,instOf), P=F.parts, memo={}; const one=pick=>readPart(pages,F,pick,Object.assign({},opt,{memo}),instOf,images);
   if(!opt.all) return one(opt.part);
   /* every part, for playing them together. A line of the full score is replaced by the player's own page when both have the same bars */
@@ -445,5 +448,45 @@ function readPart(pages,F,pick,opt,instOf,images){ const P=F.parts;
   song.two=state.nb?(state.tb||0)/state.nb:0; song.v=4; song.marks=song.bars.reduce((t,b)=>t+(b.jump?1:0)+b.notes.reduce((u,n)=>u+['dyn','hp','art','ferm','ss','tmp','breath'].filter(k=>n[k]).length,0),0);
   song.scan=!song.bars.length&&images>0; song.empty=!song.bars.length; return song;
 }
-root.Reader={choirPlan,singers,KEYS,PERC,readPdf,extract,readPage,staves,classify,setTemplates,mask,hex,boxOf,G,skip:f=>{skipFont=f;}};
+/* ---------- 6. a booklet: where each song starts and ends ---------- */
+/* the part of a page between two heights, as if it were a page of its own */
+function cut(pg,y0,y1){ const mid=b=>(b.y0+b.y1)/2, on=y=>y>=y0&&y<y1; return Object.assign({},pg,{limit:y1<1e8?y1:undefined,sv:undefined,groups:undefined,L:undefined,shapes:pg.shapes.filter(s=>on(mid(s.b))),hl:pg.hl.filter(l=>on(l.y)),vl:pg.vl.filter(l=>on((l.y0+l.y1)/2)),diag:pg.diag.filter(l=>on((l.y0+l.y1)/2)),glyphs:pg.glyphs.filter(g=>on(g.b?mid(g.b):g.y-g.size*.3))}); }
+const TEMPO=/^(very |molto |poco |con |alla |tempo |in |rather |quite )*(largh|largo|lento|adagio|andant|moderat|allegr|vivace|presto|maestoso|cantabile|dolce|grave|slow|fast|lively|bright|gently|steady|smoothly|march(ing)? tempo|tempo di|swing|with |not too|freely|legato|marcato|espress|rit|rall|accel|a tempo|cresc|dim)/i;
+const SECTION=/^(trio|coda|to coda|chorus|verse|refrain|fine|intro(duction)?|interlude|bridge|da capo|dal segno|d\.? ?[cs]\.?( .*)?|solo|soli|tutti|ending|last time|first time|repeat|unison|descant|optional|play .*|\(.*\))[\s\d:.]*$/i;
+const CREDIT=/^(arr(\.|anged)|comp(\.|osed)|words|music|lyrics|text|tune|trad|by |copyright|\u00a9|©|\(c\)|edited|setting|page \d|www\.|http)/i;
+/* what one page shows, kept small so that a long booklet fits in a phone's memory */
+function survey(pg,no,instOf){ const sv=pg.sv=staves(pg), gs=systems(sv), L=pageLines(pg);
+  const sys=gs.map(g=>{ const a=g.s[0],z=g.s[g.s.length-1],S=a.S, near=(b,x0,x1)=>b&&b.x0>x0&&b.x1<x1;
+    const thick=[...sv.V.map(v=>({x:v.x,w:v.w,y0:v.y0,y1:v.y1})),...sv.rest.filter(s=>!s.stroke).map(s=>({x:(s.b.x0+s.b.x1)/2,w:s.b.x1-s.b.x0,y0:s.b.y0,y1:s.b.y1}))].some(v=>v.w>S*.3&&v.w<S*1&&v.y1-v.y0>S*3.5&&Math.abs(v.x-a.x1)<S*1.1&&v.y0<a.top+S&&v.y1>a.bot-S);
+    const small=[...pg.glyphs.filter(q=>q.b).map(q=>q.b),...sv.rest.map(q=>q.b)], dots=small.filter(b=>near(b,a.x1-S*2.4,a.x1-S*.3)&&b.x1-b.x0<S*.8&&b.x1-b.x0>S*.15&&b.y1-b.y0<S*.8&&b.y0>a.top+S*.8&&b.y1<a.bot-S*.8).length;
+    /* a time signature is printed where a piece begins, and seldom again */
+    let ts=false,clef=''; for(const q of [...pg.glyphs.filter(q=>q.polys),...sv.rest.filter(q=>q.polys&&!q.stroke)]){ const b=q.b; if(!b||b.x0<a.x0||b.x1>a.x0+S*14||b.y0<a.top-S*.6||b.y1>a.bot+S*.6||b.y1-b.y0<S*1.2) continue; const c=classify(q.polys,b,S); if(c&&/^[fg]Clef/.test(c.c)&&c.s>.6&&!clef) clef=c.c[0]; if(c&&/^ts/.test(c.c)&&c.s>.6) ts=true; }
+    const n=L.find(l=>/^\d+$/.test(l.s)&&Math.abs(l.x-a.x0)<S*3.2&&l.y<a.top&&a.top-l.y<S*4.5&&l.size<S*2.6);
+    return {p:no,top:a.top,bot:z.bot,x0:a.x0,x1:a.x1,S,n:g.s.length,clef,end:thick?(dots>=2?1:2):0,ts,num:n?+n.s:0}; }).sort((a,b)=>a.top-b.top);
+  return {no,w:pg.w,h:pg.h,images:pg.images,sys,L:L.map(l=>({y:l.y,size:l.size,x:l.x,x1:l.x1,s:l.s.trim()})).filter(l=>l.s)}; }
+/* put the pages together: which lines of music begin a song, and what it is called */
+function split(P,instOf){ const S=P.flatMap(p=>p.sys), out=[]; if(!S.length) return null;
+  /* words that come back at the same height on page after page are a running head, not a title */
+  const heads={}; P.forEach(p=>{ const t=p.sys[0]?p.sys[0].top:1e9; new Set(p.L.filter(l=>l.y<t).map(l=>norm(l.s).replace(/\b\d+\b/g,'').trim()+'@'+Math.round(l.y/6))).forEach(k=>heads[k]=(heads[k]||0)+1); }); const runs=l=>{ const k=norm(l.s).replace(/\b\d+\b/g,'').trim(), y=Math.round(l.y/6); return Math.max(heads[k+'@'+y]||0,heads[k+'@'+(y-1)]||0,heads[k+'@'+(y+1)]||0)>=Math.max(3,P.filter(p=>p.sys.length).length*.3); };
+  const xs=S.map(s=>s.x0).sort((a,b)=>a-b), left=xs[xs.length>>1], numbered=S.filter(s=>s.num>1).length>S.length*.35; const names={};
+  let prev=null,cur=null,tail=[]; for(const p of P){ let from=-1e9; p.sys.forEach((s,k)=>{ const above=p.L.filter(l=>l.y>from+s.S*.8&&l.y<s.top-s.S*.2), running=k?[]:above.filter(runs); let free=above.filter(l=>!running.includes(l));
+      /* a title can be left at the foot of a page, with its music overleaf */
+      const most=L=>L.filter(l=>/[\p{L}]{3}/u.test(l.s)&&!CREDIT.test(l.s)&&!instOf(l.s)).reduce((a,l)=>Math.max(a,l.size),0), foot=!k&&(most(tail)>most(free)*1.15||!free.some(l=>/[\p{L}]{3}/u.test(l.s)&&!CREDIT.test(l.s)&&!instOf(l.s)&&!TEMPO.test(l.s))); if(foot) free=[...tail,...free];
+      if(!k) above.forEach(l=>{ if(l.s.length<40&&instOf(l.s)){ const key=norm(l.s); (names[key]=names[key]||{s:l.s,n:0}).n++; } });
+      const isName=l=>l.s.length<34&&instOf(l.s)&&l.size<=Math.max(...free.map(q=>q.size),0)-.1; const T=free.filter(l=>/[\p{L}]{2}/u.test(l.s)&&l.s.length<90&&!TEMPO.test(l.s)&&!SECTION.test(l.s)&&!CREDIT.test(l.s)&&!isName(l)&&!/[=♩]/.test(l.s)&&l.size>s.S*1.9);
+      T.sort((a,b)=>b.size-a.size||a.y-b.y); let t=T[0]; const no=q=>q&&q.s.match(/^(?:no\.?|hymn|song|tune)?\s*(\d{1,4})\s*[.):\-–]?\s+(\D.*)$/i), mid=q=>Math.abs((q.x+q.x1)/2-(s.x0+s.x1)/2)<(s.x1-s.x0)*.09; 
+      let pts=0,num=''; if(t){ const m=no(t); const lone=free.find(l=>l!==t&&/^(?:no\.?|hymn|song|tune)?\s*\d{1,4}\s*[.):]?$/i.test(l.s)&&l.size>=t.size*.65&&Math.abs(l.y-t.y)<t.size*2.4); num=m?m[1]:lone?lone.s.match(/\d+/)[0]:''; pts=t.size>=s.S*2.5?3:num||mid(t)?2:0; if(pts===3&&!num&&!mid(t)&&t.x>s.x0+(s.x1-s.x0)*.3) pts=1; }
+      const title=t?(no(t)?no(t)[2]:t.s).replace(/\s+/g,' ').trim():'', again=cur&&title&&cur.title&&(norm(title)===norm(cur.title)||norm(title).includes(norm(cur.title))&&norm(cur.title).length>5); 
+      const mark=(prev?prev.end:2)+(s.ts?2:0)+(numbered&&!s.num?2:0)+(s.x0>left+s.S*1.5?1:0)+(cur&&num&&+num===+cur.no+1?3:0)-(s.num>1?4:0);
+      if(!cur||(!again&&(pts+mark>=5||(pts>=2&&prev.end===2&&!(s.num>1))||(pts===0&&mark>=4&&prev.end===2&&s.ts&&(!numbered||!s.num))))){ const y=t&&pts?Math.min(...free.filter(l=>Math.abs(l.y-t.y)<t.size*2.4&&(l===t||/^(?:no\.?|hymn|song|tune)?\s*\d{1,4}\s*[.):]?$/i.test(l.s))).map(l=>l.y-l.size*1.15)):k?(from+s.top)/2:-1e9; const by=free.filter(l=>l!==t&&l.x1>s.x0+(s.x1-s.x0)*.62&&/[\p{L}]{3}/u.test(l.s)&&!TEMPO.test(l.s)&&!SECTION.test(l.s)&&!instOf(l.s)&&l.size<(t?t.size:99)&&(!t||l.y>t.y-t.size)).map(l=>l.s)[0]||''; cur={no:num,title:pts?title:'',by,p:p.no,y:k?y:-1e9,sys:[],score:pts+mark}; out.push(cur); }
+      cur.sys.push({p:p.no,top:s.top,bot:s.bot,x0:s.x0,x1:s.x1,S:s.S,n:s.n}); prev=s; from=s.bot; }); if(p.sys.length){ const z=p.sys[p.sys.length-1]; tail=p.L.filter(l=>l.y>z.bot+z.S*2&&!runs(l)&&!/^[-– ]*\d+[-– ]*$/.test(l.s)).map(l=>Object.assign({},l,{y:l.y-p.h})); } else tail=[]; }
+  const cover=P.filter(p=>!p.sys.length&&p.no<(S[0].p||0)).flatMap(p=>p.L).filter(l=>/[\p{L}]{3}/u.test(l.s)).sort((a,b)=>b.size-a.size)[0], run=P.flatMap(p=>p.L.filter(l=>p.sys[0]&&l.y<p.sys[0].top&&runs(l)&&/[\p{L}]{3}/u.test(l.s)&&!instOf(l.s))).sort((a,b)=>b.size-a.size)[0], part=Object.values(names).sort((a,b)=>b.n-a.n)[0], many=Object.keys(names).length>1;
+  /* where the running head ends on each page: a song is read without it */
+  const skip={}; for(const p of P){ if(!p.sys.length) continue; const h=p.L.filter(l=>l.y<p.sys[0].top&&runs(l)&&!(many&&instOf(l.s))); if(h.length) skip[p.no]=Math.max(...h.map(l=>l.y))+.5; }
+  return {songs:out,skip,bass:S.filter(s=>s.clef==='f').length>S.length/2,many:S.filter(s=>s.n>1).length>S.length/2,name:(cover||run||{s:''}).s.replace(/\s*\d+$/,'').slice(0,80),inst:part&&part.n>=Math.max(1,P.length*.2)?instOf(part.s):null,scans:P.filter(p=>p.images&&!p.sys.length&&p.L.length<4).map(p=>p.no+1),pages:P.length,titles:new Set(out.map(s=>norm(s.title)).filter(Boolean)).size}; }
+/* the pieces of each page that belong to song k */
+const rangeOf=(songs,k,last,skip={})=>{ const a=songs[k],b=songs[k+1],out=[], end=b?(b.y>-1e8?b.p:b.p-1):last; for(let p=a.p;p<=Math.max(a.p,end);p++){ const r={p}; if(p===a.p&&a.y>-1e8) r.y0=a.y; else if(skip[p]) r.y0=skip[p]; if(b&&p===b.p&&b.y>-1e8) r.y1=b.y; if(a.sys.some(s=>s.p===p)) out.push(r); } return out; };
+async function outline(doc,OPS,opt={}){ const instOf=opt.instOf||(root.Music&&root.Music.instOf)||(()=>null), P=[]; for(let i=1;i<=doc.numPages;i++){ if(opt.progress&&opt.progress(i,doc.numPages)===false) return null; const page=await doc.getPage(i), pg=await extract(page,OPS); if(opt.cache&&doc.numPages<=2) opt.cache.set(i-1,Object.assign({},pg)); P.push(survey(pg,i-1,instOf)); if(page.cleanup) page.cleanup(); if(i%3===0) await new Promise(r=>setTimeout(r)); }
+  const o=split(P,instOf); if(!o) return null; const parts=o.songs.filter(s=>instOf(s.title)).length; o.booklet=(o.titles>=2||o.songs.length>=3)&&parts<o.songs.length*.4; return o; }
+root.Reader={outline,rangeOf,cut,choirPlan,singers,KEYS,PERC,readPdf,extract,readPage,staves,classify,setTemplates,mask,hex,boxOf,G,skip:f=>{skipFont=f;}};
 })(typeof window!=='undefined'?window:globalThis);

@@ -46,6 +46,7 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 
 ## Limits
 
+- **Booklets**: open one PDF holding many songs. The app finds where each song starts, lets you check the list, asks once for the instrument, then reads the songs one by one. Search, tag, reorder, step to the next song, send the whole booklet, or save it as one fingered PDF with a contents page. Scanned pages are named and left out.
 - Scanned or photographed scores cannot be read. Use MusicXML.
 - Tested with MuseScore and LilyPond PDFs, not with Sibelius or Finale exports.
 
