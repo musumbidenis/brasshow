@@ -46,7 +46,7 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 
 ## Limits
 
-- Scanned or photographed scores cannot be read. Use MusicXML.
+- Scans and photographs of printed music are read too, less surely than PDFs from a notation program: doubtful bars are marked. Handwritten music cannot be read, and words on a photographed page (title, tempo, lyrics) are not.
 - Tested with MuseScore and LilyPond PDFs, not with Sibelius or Finale exports.
 
 ## Credits
@@ -60,6 +60,8 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 - Open a full score, a score with its parts, or choose several part files together. They play as one band on one clock.
 - Pick the part to show from the list, or press **Full score** to see every staff with a moving line.
 - **Booklets**: open one PDF holding many songs. The app finds where each song starts, lets you check the list, asks once for the instrument, then reads the songs one by one. Search, tag, reorder, step to the next song, send the whole booklet, or save it as one fingered PDF with a contents page. Scanned pages are named and left out.
+- **Photos and scans**: `scan.js` evens out the light, straightens the page, traces every staff and lays it flat. A small detector (`scan-model.js`, 110 KB) then finds the signs, and `reader.js` turns them into notes as it does for a PDF. It all runs on the phone, in a worker. The detector was trained on LilyPond pages redrawn in seven music fonts and spoiled like real prints, scans and photographs.
+- **Problem reports** (in the menu): bars that do not add up, corrections, unknown signs, files that fail and app errors are noted on the device (`reports.js`). Nothing is sent until the player taps Send. `functions/api/report.js` puts sent reports into a private D1 database (binding `REPORTS`). `node tests/reports.js cases.json` replays corrected bars as tests; keep those files out of this repository.
 - **Mixer** has three tabs. Mixer sets volume, mute and focus for each part and adds more part files. Practice holds the metronome, count-in, speed training and key. View holds the layout, what shows on the music, the playhead and the sound delay.
 - **Edit title and names** (in the menu, or tap the title) renames the piece and every part, on screen and in saved files.
 - **Save as PDF with fingerings** (in the menu) sets this part, or every part, out afresh on A4: long rests gathered, lines and pages evenly filled, each part on its own page. Where the file was a PDF, the fingerings can go onto its own pages instead.
@@ -70,7 +72,7 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 - **Without internet**: after one visit with a connection, the website works offline. `sw.js` lists the files it keeps, so add any new file of the app there.
 - Repeats, jumps, tempo marks and pauses found in any part apply to all parts.
 - Full scores written at concert pitch are recognised by comparing the key signatures of the parts.
-- Percussion staves are left out. Scans and photos can't be read.
+- Percussion staves are left out.
 
 ## Choir scores
 

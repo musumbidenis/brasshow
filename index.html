@@ -142,7 +142,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 #check{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--paper);color:var(--ink)}
 #scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:14px 16px 28px}
 #scroll>*{max-width:1000px;margin-inline:auto}
-#sum{display:flex;gap:8px;align-items:center;position:sticky;top:-14px;z-index:2;background:var(--paper);padding:10px 0;margin-top:-10px;box-shadow:0 1px 0 var(--line)}#sum button{white-space:nowrap;padding:0 12px}#sum #toPlay{margin-right:auto}
+#sum{flex-wrap:wrap;display:flex;gap:8px;align-items:center;position:sticky;top:-14px;z-index:2;background:var(--paper);padding:10px 0;margin-top:-10px;box-shadow:0 1px 0 var(--line)}#sum button{white-space:nowrap;padding:0 9px;font-size:15px}#sum #toPlay{margin-right:auto}
 #sumT{margin:12px 0}
 #sum button{border:1.500px solid var(--ink);font-weight:600}
 #sum button.main{border-color:var(--gold)}
@@ -166,7 +166,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 </style>
 <section id="check" role="tabpanel" hidden>
   <div id="scroll">
-    <div id="sum"><button id="toPlay" class="main">Back to playing</button><button id="undo" hidden>Undo</button><button id="nextBad" hidden>Next to check</button></div><p id="sumT"></p>
+    <div id="sum"><button id="toPlay" class="main">Back to playing</button><button id="undo" hidden>Undo</button><button id="nextBad" hidden>Next to check</button><button id="sayB2">Report</button></div><p id="sumT"></p>
     <div id="hint" hidden></div><div id="systems"></div>
   </div>
   <div id="ed" hidden></div>
@@ -182,8 +182,8 @@ dialog p{margin:0 0 12px;color:var(--soft);font-size:15px}
 #drop p{margin:8px 0 0}
 #drop.over{background:#fff0c9}
 #drop label{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:10px;cursor:pointer}
-#file,#addFile{position:absolute;opacity:0;width:1px;height:1px}
-#file:focus-visible+label,#addFile:focus-visible+label{outline:3px solid var(--stage);outline-offset:2px}
+#file,#addFile,#cam,#phCam,#phAdd{position:absolute;opacity:0;width:1px;height:1px}
+#file:focus-visible+label,#cam:focus-visible+label,#phCam:focus-visible+label,#phAdd:focus-visible+label,#addFile:focus-visible+label{outline:3px solid var(--stage);outline-offset:2px}
 #err{color:var(--red);font-weight:600}
 #lib{list-style:none;margin:0 0 12px;padding:0}
 #lib li{display:flex;border-top:1px solid var(--line)}
@@ -240,6 +240,11 @@ dialog .wide{position:sticky;bottom:-20px;background:var(--paper);padding:10px 0
 .cm{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}.cm.hi{border:2px solid var(--gold)}.cm>div{padding-top:8px}
 #cmBar{position:relative;height:30px;border-radius:9px;margin:8px 0 6px;background:linear-gradient(90deg,#d5dfe1 0 8%,#a9cdd2 8% 80%,#d5dfe1 80%)}#cmR{position:absolute;top:5px;bottom:5px;border-radius:6px;background:var(--stage)}#cmO{margin-top:6px}#cmO button{flex:1;justify-content:center}
 #credit{font-size:13px;margin:0}#nmDlg input{height:46px;width:100%;border:1.500px solid #6f949b;border-radius:10px;padding:0 12px;background:#fff;color:var(--ink);font-size:16px}#nmL{list-style:none;margin:4px 0 0;padding:0}#nmL li{display:grid;grid-template-columns:116px 1fr;gap:10px;align-items:center;padding:5px 0}#nmL label{font-size:14px;color:var(--soft);overflow-wrap:anywhere}#audDlg .tri{margin-bottom:8px}#aInfo{margin:10px 2px}#aBar{width:100%;height:10px;accent-color:var(--stage);margin-bottom:14px}#aPlay{width:100%;margin-bottom:12px}#asM{margin:8px 2px 14px;font-size:14.5px}#pdfDlg .tri{margin-bottom:8px}#pPrev{min-height:200px;display:grid;place-items:center;background:#e3edee;border-radius:10px;padding:12px;margin:4px 0 8px;transition:opacity .15s}#pPrev canvas{width:100%;max-width:380px;height:auto;box-shadow:0 2px 10px #0003;background:#fff}#pInfo{text-align:center}#backBtn{margin-right:auto}#offT{font-size:14px;margin:0 4px 4px}
+#drop .cam{margin-top:10px;border:1.500px solid var(--ink);font-weight:600}
+#prB{width:100%;height:10px;accent-color:var(--stage);margin-bottom:12px}#phL,#rpL{list-style:none;margin:0 0 12px;padding:0}#phL li{display:grid;grid-template-columns:64px 1fr 44px 44px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#phL img{width:64px;height:80px;object-fit:cover;border-radius:6px;background:#e3edee}#phL b,#phL small{display:block}#phL small{color:var(--soft);font-size:14px;line-height:1.3}#phL small.warn{color:var(--red);font-weight:600}#phDlg .tip{font-size:14px}
+#saT{width:100%;border:1.500px solid #6f949b;border-radius:10px;padding:10px 12px;background:#fff;color:var(--ink);font:inherit;resize:vertical}
+#rpL li{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:start}#rpL b{overflow-wrap:anywhere}#rpL small{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}#rpL img{grid-column:1/-1;max-width:100%;max-height:120px;border:1px solid var(--line);border-radius:6px;margin-top:6px;background:#fff}#rpL button{color:var(--stage);font-weight:600;font-size:15px;padding:0 6px}#rpAsk{background:#fff0c9;color:#3a2700;border-radius:10px;padding:12px 14px;margin-bottom:12px}#rpAsk p{color:inherit;margin:4px 0 0}#rpDlg .wide .main{flex:1}#rpDlg .wide button{padding:0 14px}#repN{color:var(--soft);font-weight:400}#sayB2{margin-left:auto}
+
 dialog h2:focus{outline:none}#rvDlg .wide button{white-space:nowrap;padding:0 14px}#rvSb{margin:-8px auto 8px 0}
 dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-height:94dvh}dialog.tall[open]{display:flex;flex-direction:column}dialog.tall>*{flex:none}dialog.tall>.wide{margin-top:auto}
 .row input,.find input,.add1 input,#rvL input[type=text]{height:46px;width:100%;border:1.500px solid #6f949b;border-radius:10px;padding:0 12px;background:#fff;color:var(--ink);font-size:16px}p.warn{color:var(--red);font-weight:600}
@@ -254,7 +259,7 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
 #sheet{touch-action:pan-x pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.mus .lpv{fill:#f5bb3570}.picking #sheet{cursor:col-resize}
 </style>
 <dialog id="openDlg"><h2>Open music</h2>
-  <div id="drop"><input id="file" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,.txt,application/pdf,text/plain"><label for="file" class="main">Choose PDF or MusicXML</label><p>One part, a full score, a choir score, a booklet of many songs, or several parts chosen together, saved from MuseScore, Sibelius, Finale or similar. Photos and scans can't be read yet.</p><p>Scores sent from this app open here too. They stay on this device.</p></div>
+  <div id="drop"><input id="file" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,.txt,application/pdf,text/plain,image/*"><label for="file" class="main">Choose a file</label><input id="cam" type="file" accept="image/*" capture="environment"><label for="cam" class="cam">Take a photo of the music</label><p>PDF, photo or MusicXML: one part, a full score, a choir score, a booklet of many songs, or several parts chosen together, from MuseScore, Sibelius, Finale or similar. Printed music can be scanned or photographed too. Handwritten music can't be read yet.</p><p>Scores sent from this app open here too. They stay on this device.</p></div>
   <p id="err" role="alert" hidden></p><ul id="lib"></ul>
   <p id="credit">Instrument recordings: tonejs-instruments. Woodwind fingerings: Woodwind Fingering Guide. Music symbols: Bravura (SIL OFL). MP3: lamejs (LGPL).</p>
   <div class="end"><button id="backBtn" class="lk" hidden>Back up all scores</button><button data-close>Close</button></div></dialog>
@@ -274,7 +279,7 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
   <div class="pane op" id="mp0" role="tabpanel" aria-labelledby="mt0">
     <label class="rg vol"><b>Volume</b><input type="range" data-o="mas" min="0" max="130" step="1"></label>
     <div class="cap"><span id="mixN" role="status"></span><button id="mixAll" class="lk" hidden>Reset</button></div>
-    <ul id="mixL"></ul><input id="addFile" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,application/pdf"><label for="addFile" class="lk add">+ Add parts</label>
+    <ul id="mixL"></ul><input id="addFile" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,application/pdf,image/*"><label for="addFile" class="lk add">+ Add parts</label>
   </div>
   <div class="pane op" id="mp1" role="tabpanel" aria-labelledby="mt1" hidden>
     <h2>Metronome</h2><label>Click while playing<input type="checkbox" id="metC"></label><label class="rg">Click volume<input type="range" data-o="mvol" min="0" max="130" step="1"></label><label>Click on<select data-o="beat"><option value="all">Every beat</option><option value="down">First beat of the bar</option></select></label>
@@ -289,7 +294,7 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
     <h2>Sound delay</h2><label>Set automatically<input type="checkbox" data-o="lagAuto"></label><div id="lagRow"><label class="rg">Raise this if notes light up too early, as on Bluetooth<output id="oLag"></output><input type="range" data-o="lag" min="0" max="600" step="10"></label></div>
     <button id="big" class="lk">Full screen</button>
   </div></dialog>
-<dialog id="menuDlg"><h2>More</h2><div class="menu"><button id="namesBtn">Edit title and names</button><button id="voicesBtn" hidden>Who plays which voice</button><button id="checkBtn">Check the notes</button><button id="setupBtn">Instrument, clef and tempo</button><button id="save">Save as PDF with fingerings</button><button id="audio">Save as audio (MP3)</button><button id="shareBtn">Send this score to another player</button><button id="inst2" hidden>Add to the home screen</button></div><p id="offT" hidden></p><div class="end"><button data-close>Close</button></div></dialog>
+<dialog id="menuDlg"><h2>More</h2><div class="menu"><button id="namesBtn">Edit title and names</button><button id="voicesBtn" hidden>Who plays which voice</button><button id="checkBtn">Check the notes</button><button id="setupBtn">Instrument, clef and tempo</button><button id="save">Save as PDF with fingerings</button><button id="audio">Save as audio (MP3)</button><button id="shareBtn">Send this score to another player</button><button id="sayBtn">Report a problem</button><button id="repBtn">Problem reports<span id="repN"></span></button><button id="inst2" hidden>Add to the home screen</button></div><p id="offT" hidden></p><div class="end"><button data-close>Close</button></div></dialog>
 <dialog id="nmDlg"><h2>Title and names</h2><form id="nmForm"><div class="row"><label for="nmTitle">Title</label><input id="nmTitle" type="text" maxlength="120" autocomplete="off"></div>
   <b id="nmB">Parts</b><ul id="nmL"></ul><div class="end wide"><button type="button" data-close>Cancel</button><button class="main">Save</button></div></form></dialog>
 <dialog id="audDlg"><h2>Save as audio</h2><div class="op">
@@ -340,6 +345,22 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
   <div class="menu"><button id="boPdf">Save as one PDF with fingerings</button><button id="boSend">Send this booklet, or keep a copy</button><button id="boDel">Remove this booklet</button></div>
   <div class="end"><button data-close class="main">Done</button></div></dialog>
 
+<dialog id="prDlg" aria-labelledby="prT"><h2 id="prT" tabindex="-1" autofocus></h2><p>This can take a minute on a small phone. Keep the app open.</p><progress id="prB" max="1" value="0" aria-label="How far the reading is"></progress><div class="end"><button id="prX">Stop</button></div></dialog>
+<dialog id="phDlg" aria-labelledby="phH"><h2 id="phH" tabindex="-1" autofocus>Photos of music</h2><p>One picture for each page, in order.</p>
+  <ul id="phL"></ul>
+  <div class="pre"><input id="phCam" type="file" accept="image/*" capture="environment"><label for="phCam">Take another photo</label><input id="phAdd" type="file" accept="image/*" multiple><label for="phAdd">Add pictures</label></div>
+  <div class="row"><label for="phTi">Title</label><input id="phTi" type="text" maxlength="120" autocomplete="off" placeholder="Words on the page are not read"></div>
+  <div class="row" id="phIr"><label for="phI">Instrument</label><select id="phI"></select></div>
+  <p class="tip">For the best result: flat page, good light, straight above, one page filling the screen.</p>
+  <div class="end wide"><button data-close class="out">Cancel</button><button id="phGo" class="main">Read the music</button></div></dialog>
+<dialog id="saDlg" aria-labelledby="saH"><h2 id="saH" tabindex="-1" autofocus>Report a problem</h2><form id="saForm"><div class="row"><label for="saT">What went wrong?</label><textarea id="saT" rows="4" maxlength="1000" placeholder="For example: bar 12, the last note should be F sharp"></textarea></div>
+  <label class="tick" id="saPr"><input type="checkbox" id="saP" checked><span>Include a picture of the printed page, so that the mistake can be found</span></label>
+  <div class="end wide"><button type="button" data-close class="out">Cancel</button><button class="main">Save the report</button></div></form></dialog>
+<dialog id="rpDlg" class="tall" aria-labelledby="rpH"><h2 id="rpH" tabindex="-1" autofocus>Problem reports</h2><p id="rpT"></p>
+  <div id="rpAsk" hidden><b>What will be sent</b><p>The reports listed here: what was read, your corrections and words, the title of the piece, small pictures of the printed music, and the kind of phone and browser. Your name, number and other scores are not sent.</p></div>
+  <ul id="rpL"></ul>
+  <div class="end wide"><button id="rpFile" class="out">Save as a file</button><button id="rpSend" class="main">Send</button><button data-close id="rpX" class="out">Close</button></div></dialog>
+
 <div id="toast" role="status" hidden></div>
 
 <script src="symbols.js"></script>
@@ -348,6 +369,7 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
 <script src="engrave.js"></script>
 <script src="instruments.js"></script>
 <script src="audio.js"></script>
+<script src="reports.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

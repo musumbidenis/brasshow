@@ -1,0 +1,24 @@
+/* Problem reports: what the reader got wrong, and what the player changed it to. They stay on this device until the
+   player sends them. */
+const Reports=(()=>{
+"use strict";
+const APP='2026-12-28', KEEP=250, ROOM=12e6, HOME='https://brasshow.pages.dev', KIND={said:'Reported by you',fix:'Note corrected',bars:'Bars that do not add up',open:'File not opened',symbol:'Sign not recognised',song:'Song in a booklet',error:'App error'};
+const DB={open(){ return this.p||(this.p=new Promise(y=>{ try{ const r=indexedDB.open('brass-reports',1); r.onupgradeneeded=()=>r.result.createObjectStore('items',{keyPath:'id'}); r.onsuccess=()=>y(r.result); r.onerror=()=>y(null); }catch(e){y(null);} })); },
+  async run(m,f){ const d=await this.open(); if(!d) return null; return new Promise(y=>{ try{ const r=f(d.transaction('items',m).objectStore('items')); r.onsuccess=()=>y(r.result); r.onerror=()=>y(null); }catch(e){y(null);} }); } };
+const all=async()=>((await DB.run('readonly',s=>s.getAll()))||[]).sort((a,b)=>b.when-a.when), del=id=>DB.run('readwrite',s=>s.delete(id)), put=o=>DB.run('readwrite',s=>s.put(o)), clear=()=>DB.run('readwrite',s=>s.clear());
+/* the kind of phone and browser, in general words */
+const device=(()=>{ const u=navigator.userAgent, os=/Android/.test(u)?'Android':/iPhone|iPad|iPod/.test(u)?'iPhone or iPad':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux':'Other', b=/Edg\//.test(u)?'Edge':/SamsungBrowser/.test(u)?'Samsung':/OPR\//.test(u)?'Opera':/Firefox|FxiOS/.test(u)?'Firefox':/Chrome|CriOS/.test(u)?'Chrome':/Safari/.test(u)?'Safari':'Other', v=(u.match(/(?:Chrome|CriOS|Firefox|FxiOS|Version)\/(\d+)/)||[])[1]||''; return `${os}, ${b} ${v}`.trim(); })();
+const size=o=>(o.pics||[]).reduce((a,p)=>a+p.byteLength,600)+JSON.stringify(o.detail||{}).length, newId=()=>{ const r=new Uint8Array(12); crypto.getRandomValues(r); return 'r-'+[...r].map(v=>v.toString(16).padStart(2,'0')).join(''); };
+let line=Promise.resolve(), told=()=>{};
+/* the same fault seen again only adds to the count */
+const add=o=>line=line.then(async()=>{ const L=await all(), old=o.ref&&L.find(q=>q.ref===o.ref); const it=Object.assign({id:old?old.id:newId(),n:1,app:APP,device},o,{when:Date.now(),sent:0}); if(old) it.n=o.kind==='error'||o.kind==='open'?old.n+1:1; await put(it); let room=size(it),n=1; for(const q of L){ if(q.id===it.id) continue; n++; room+=size(q); if(n>KEEP||room>ROOM) await del(q.id); } told(); return it; }).catch(()=>{});
+const drop=ref=>line=line.then(async()=>{ for(const q of await all()) if(q.ref===ref) await del(q.id); told(); }).catch(()=>{});
+const b64=b=>{ b=new Uint8Array(b); let s=''; for(let i=0;i<b.length;i+=32768) s+=String.fromCharCode(...b.subarray(i,i+32768)); return btoa(s); };
+const packed=o=>{ const q={id:o.id,when:o.when,kind:o.kind,sig:o.sig,title:o.title||'',n:o.n,app:o.app,device:o.device,detail:o.detail||{},pics:(o.pics||[]).map(b64)}; if(o.bar) q.bar=o.bar; return q; };
+async function send(L,step=()=>{}){ let ok=0; for(const o of L){ let r; try{ r=await fetch('/api/report',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(packed(o))}); }catch(e){ return {ok,why:'There is no connection right now. The reports are still saved here.'}; } if(r.status===429) return {ok,why:'The mailbox is full today. Try again tomorrow.'}; if(r.ok||r.status===413||r.status===400){ await put(Object.assign(o,{sent:r.ok?Date.now():-1})); if(r.ok) ok++; } else return {ok,why:'The reports could not be sent now. They are still saved here.'}; step(ok); } told(); return {ok}; }
+const file=L=>new Blob([JSON.stringify({what:'Brass Play-Along problem reports',v:1,reports:L.map(packed)},null,1)],{type:'application/json'});
+/* faults in the app itself */
+const oops=(e,at)=>{ if(!e||/AbortError|NotAllowedError/.test(e.name||'')||/ResizeObserver|^net$/.test(e.message||'')) return; const m=String(e.message||e).slice(0,200), w=String(e.stack||'').split('\n').slice(0,4).map(s=>s.replace(/https?:\/\/[^\s)]*\//g,'').trim().slice(0,140)); add({kind:'error',ref:'error/'+m+w[1],sig:'error: '+m.slice(0,80),detail:{message:m,at:w,where:at}}); };
+addEventListener('error',e=>oops(e.error||{message:e.message},'page')); addEventListener('unhandledrejection',e=>oops(e.reason,'promise')); const ce=console.error; console.error=(...a)=>{ ce.apply(console,a); if(a[0] instanceof Error&&!a[0].plain) oops(a[0],'caught'); };
+return {add,drop,all,del,clear,send,file,get online(){ return !window.claude&&(/(^|\.)brasshow\.pages\.dev$/.test(location.hostname)||!!window.REPORT_TEST); },KIND,APP,on:f=>{told=f;}};
+})();
