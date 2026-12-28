@@ -2,7 +2,7 @@
    player sends them. */
 const Reports=(()=>{
 "use strict";
-const APP='2026-12-29b', KEEP=250, ROOM=12e6, HOME='https://brasshow.pages.dev', KIND={said:'Reported by you',fix:'Note corrected',bars:'Bars that do not add up',open:'File not opened',symbol:'Sign not recognised',song:'Song in a booklet',error:'App error'};
+const APP='2026-12-29c', KEEP=250, ROOM=12e6, HOME='https://brasshow.pages.dev', KIND={said:'Reported by you',fix:'Note corrected',bars:'Bars that do not add up',open:'File not opened',symbol:'Sign not recognised',song:'Song in a booklet',error:'App error'};
 const DB={open(){ return this.p||(this.p=new Promise(y=>{ try{ const r=indexedDB.open('brass-reports',1); r.onupgradeneeded=()=>r.result.createObjectStore('items',{keyPath:'id'}); r.onsuccess=()=>y(r.result); r.onerror=()=>y(null); }catch(e){y(null);} })); },
   async run(m,f){ const d=await this.open(); if(!d) return null; return new Promise(y=>{ try{ const r=f(d.transaction('items',m).objectStore('items')); r.onsuccess=()=>y(r.result); r.onerror=()=>y(null); }catch(e){y(null);} }); } };
 const all=async()=>((await DB.run('readonly',s=>s.getAll()))||[]).sort((a,b)=>b.when-a.when), del=id=>DB.run('readwrite',s=>s.delete(id)), put=o=>DB.run('readwrite',s=>s.put(o)), clear=()=>DB.run('readwrite',s=>s.clear());
