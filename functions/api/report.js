@@ -12,7 +12,7 @@ export async function onRequestPost({request,env}){
   if(!r||typeof r!=='object'||!/^[a-z0-9-]{8,60}$/.test(r.id||'')||!KINDS.includes(r.kind)) return answer({error:'shape'},400);
   const now=Date.now(), day=await env.REPORTS.prepare('SELECT COUNT(*) AS n FROM reports WHERE at>?').bind(now-DAY).first(), all=await env.REPORTS.prepare('SELECT COUNT(*) AS n FROM reports').first();
   if(day.n>=600||all.n>=6000) return answer({error:'full'},429);
-  await env.REPORTS.prepare('INSERT INTO reports(id,at,kind,sig,title,app,device,body) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET at=excluded.at,sig=excluded.sig,title=excluded.title,app=excluded.app,body=excluded.body').bind(r.id,now,r.kind,text(r.sig,120)||r.kind,text(r.title,120),text(r.app,20),text(r.device,60),raw).run();
+  await env.REPORTS.prepare('INSERT INTO reports(id,at,kind,sig,title,app,device,body) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET at=excluded.at,sig=excluded.sig,title=excluded.title,app=excluded.app,body=excluded.body,state=\'new\',note=\'\'').bind(r.id,now,r.kind,text(r.sig,120)||r.kind,text(r.title,120),text(r.app,20),text(r.device,60),raw).run();
   return answer({ok:true});
 }
 export const onRequest=()=>answer({error:'method'},405);
