@@ -46,7 +46,6 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 
 ## Limits
 
-- **Booklets**: open one PDF holding many songs. The app finds where each song starts, lets you check the list, asks once for the instrument, then reads the songs one by one. Search, tag, reorder, step to the next song, send the whole booklet, or save it as one fingered PDF with a contents page. Scanned pages are named and left out.
 - Scanned or photographed scores cannot be read. Use MusicXML.
 - Tested with MuseScore and LilyPond PDFs, not with Sibelius or Finale exports.
 
@@ -60,6 +59,7 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 
 - Open a full score, a score with its parts, or choose several part files together. They play as one band on one clock.
 - Pick the part to show from the list, or press **Full score** to see every staff with a moving line.
+- **Booklets**: open one PDF holding many songs. The app finds where each song starts, lets you check the list, asks once for the instrument, then reads the songs one by one. Search, tag, reorder, step to the next song, send the whole booklet, or save it as one fingered PDF with a contents page. Scanned pages are named and left out.
 - **Mixer** has three tabs. Mixer sets volume, mute and focus for each part and adds more part files. Practice holds the metronome, count-in, speed training and key. View holds the layout, what shows on the music, the playhead and the sound delay.
 - **Edit title and names** (in the menu, or tap the title) renames the piece and every part, on screen and in saved files.
 - **Save as PDF with fingerings** (in the menu) sets this part, or every part, out afresh on A4: long rests gathered, lines and pages evenly filled, each part on its own page. Where the file was a PDF, the fingerings can go onto its own pages instead.
