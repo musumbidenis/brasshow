@@ -1,6 +1,8 @@
 /* The page: opening files, checking and correcting notes, playing, saving. */
 {
 "use strict";
+/* While a new version arrives, a saved page can meet newer code. Fetch the matching page, quietly, a few times at most */
+const PAGE='28b'; if(document.documentElement.dataset.v!==PAGE||typeof Reports==='undefined'){ let n=0; try{ n=+sessionStorage.getItem('bpa-again')||0; sessionStorage.setItem('bpa-again',n+1); }catch(e){ n=9; } if(n<4) setTimeout(()=>location.reload(),700+n*1500); throw Error('net'); } try{ sessionStorage.removeItem('bpa-again'); }catch(e){}
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), INST=Music.INST;
 Reader.setTemplates(SYMBOLS);
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', PDFLIB='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';

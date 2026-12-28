@@ -69,7 +69,7 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 - **Loop**: press and hold a bar, then drag to the last one. With a mouse, just drag.
 - **Zoom**: pinch the music with two fingers.
 - **Send this score to another player** (in the menu) and **Back up all scores** (in Open) make a text file that holds the scores with every correction. Open it in the app like any other score.
-- **Without internet**: after one visit with a connection, the website works offline. `sw.js` lists the files it keeps, so add any new file of the app there.
+- **Without internet**: after one visit with a connection, the website works offline. `sw.js` lists the files it keeps, so add any new file of the app there. When `index.html` and `app.js` change together, give `data-v` in the page and `PAGE` in `app.js` the same new value, so that a half-finished update mends itself.
 - Repeats, jumps, tempo marks and pauses found in any part apply to all parts.
 - Full scores written at concert pitch are recognised by comparing the key signatures of the parts.
 - Percussion staves are left out.
