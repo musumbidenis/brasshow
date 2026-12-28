@@ -11,7 +11,7 @@ async def main():
         b=await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']); c=await b.new_context(viewport=dict(width=390,height=780),service_workers='block'); pg=await c.new_page(); pg.on('pageerror',lambda e:ok('page error: '+str(e)[:200],False))
         async def r(route):
             u=route.request.url
-            if 'pdf.js/3.11.174/' in u: await route.fulfill(path=N+'pdfjs-dist/build/'+u.split('/')[-1])
+            if 'pdf.js/3.11.174/' in u: await route.fulfill(path=N+'pdfjs-dist/build/'+u.split('/')[-1].split('?')[0],headers={'access-control-allow-origin':'*','content-type':'text/javascript'})
             elif 'pdf-lib' in u: await route.fulfill(path=N+'pdf-lib/dist/pdf-lib.min.js')
             elif u.startswith(U[:16]): await route.continue_()
             else: await route.abort()
