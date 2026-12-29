@@ -251,6 +251,16 @@ function readPage(pg,state,opt){ let s_=null;
     const from=bars.length, keep={clef:state.clef,key:state.key,open:null,dangle:0,hair:null}; readStaff(g.s[0],g.s); Object.assign(state,keep); for(let i=from;i<bars.length;i++){ const b=bars[i]; b.key=state.key; b.clef=state.clef||'G'; b.notes=[{r:1,b:1,full:1,dots:0,x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2}]; b.absent=1; } });
   return out;
 
+  /* the bracket of a first or second ending that a number belongs to. A bracket starts at its own hook: the line above can
+     run on from the bracket before it */
+  function hooks(y){ return V.filter(v=>Math.abs(v.y0-y)<S*.45&&v.y1-v.y0>S*.6&&v.y1-v.y0<S*3.2); }
+  function bracket(t){ if(t.u[0]!=='1'&&t.u[0]!=='2') return null; let best=null;
+    for(const h of sv.H){ if(!(h.y<t.y&&h.y>t.y-S*2.6&&h.x0<=t.x0+S*.4&&h.x1>t.x1&&h.x1-h.x0>S*2)||ST.some(q=>h.y>q.top-S*.5&&h.y<q.bot+S*.5)) continue; const k=hooks(h.y).filter(v=>v.x<=t.x0+S*.4&&v.x>t.x0-S*2).sort((a,b)=>b.x-a.x)[0], x0=k?k.x:h.x0>t.x0-S*2?h.x0:null; if(x0!==null&&(!best||h.y>best.y)) best={y:h.y,x0,x1:h.x1,n:+t.u[0],t}; }
+    return best&&!txt.some(q=>q!==t&&/\d/.test(q.u)&&Math.abs(q.y-t.y)<S&&Math.abs(q.x-t.x)<S*1.6)?best:null; }
+  function higher(h,st){ return h.y<st.top-S*.8&&h.y>st.top-S*10; }
+  function brackets(st){ const L=txt.filter(t=>t.y<st.top-S*.3&&t.y>st.top-S*9&&!ST.some(q=>q!==st&&q.bot>t.y&&q.top<st.top&&q.x1>t.x0&&q.x0<t.x0)).map(bracket).filter(Boolean).sort((a,b)=>a.x0-b.x0);
+    L.forEach((b,i)=>{ const n=L[i+1]; if(n&&n.x0<b.x1) b.x1=n.x0; const k=hooks(b.y).filter(v=>v.x>b.t.x1+S&&v.x<b.x1-S*.3).sort((a,b)=>a.x-b.x)[0]; if(k) b.x1=k.x; }); return L; }
+
   function readStaff(s,group){ s_=s;
     const my=sym.filter(q=>q.st===s).sort((a,b)=>a.x-b.x), P=y=>(s.bot-y)/(s.S/2);
     const isHead=q=>/^head/.test(q.c), low=opt.voice==='lo', DIR=q=>!q.stem?0:Math.abs(q.cy-q.stem.y1)<Math.abs(q.cy-q.stem.y0)?1:-1;
@@ -284,7 +294,7 @@ function readPage(pg,state,opt){ let s_=null;
     const notes=[];
     for(const e of ev){ const q=e.h; let b=4,warn=false;
       if(q.c==='headWhole') b=1; else if(q.c==='headHalf') b=e.stem?2:1;
-      else { if(!e.stem) warn=true; else { const v=e.stem; let n=0; for(const m of beams){ if(m.x0-S*.3>v.x||m.x1+S*.3<v.x) continue; if(m.x1-m.x0<S*3.4&&m.x1-m.x0>S*1.35&&Math.abs((m.x0+m.x1)/2-(q.b.x0+q.b.x1)/2)<S*.3&&(k=>k>.85&&Math.abs(k-Math.round(k))<.15)(Math.max(s.top-m.y(v.x),m.y(v.x)-s.bot)/S)&&Math.abs(m.y(m.x0)-m.y(m.x1))<S*.06&&ledger.some(l=>Math.abs(l.y-m.y(v.x))<S*.2&&Math.abs(l.x0-m.x0)<S*.2)) continue; const y=m.y(v.x); if(y<v.y0-S*.5||y>v.y1+S*.5||Math.abs(y-q.cy)<S*.8) continue; n++; }
+      else { if(!e.stem) warn=true; else { const v=e.stem; let n=0; const lev=[]; for(const m of beams){ if(m.x0-S*.3>v.x||m.x1+S*.3<v.x) continue; if(m.x1-m.x0<S*3.4&&m.x1-m.x0>S*1.35&&Math.abs((m.x0+m.x1)/2-(q.b.x0+q.b.x1)/2)<S*.3&&(k=>k>.85&&Math.abs(k-Math.round(k))<.15)(Math.max(s.top-m.y(v.x),m.y(v.x)-s.bot)/S)&&Math.abs(m.y(m.x0)-m.y(m.x1))<S*.06&&ledger.some(l=>Math.abs(l.y-m.y(v.x))<S*.2&&Math.abs(l.x0-m.x0)<S*.2)) continue; const y=m.y(v.x); if(y<v.y0-S*.5||y>v.y1+S*.5||Math.abs(y-q.cy)<S*.8||lev.some(k=>Math.abs(k-y)<S*.45)) continue; /* a beam drawn in pieces, one from note to note, counts once */ lev.push(y); n++; }
         if(!n) for(const f of flags) if(Math.abs(f.b.x0-v.x)<S*.4&&f.cy>v.y0-S&&f.cy<v.y1+S*1.2) n=Math.max(n,+f.c.slice(4,5));
         b=4<<Math.min(n,4); } }
       notes.push({kind:'n',x:q.x,x0:Math.min(...e.all.map(a=>a.b.x0)),x1:Math.max(...e.all.map(a=>a.b.x1)),y:q.cy,p:q.p,b,h:q,stem:e.stem,dir:e.dir,warn,ys:e.all.map(a=>a.cy),heads:e.all}); }
@@ -317,7 +327,7 @@ function readPage(pg,state,opt){ let s_=null;
       const rBar=N.length===1&&N[0].kind==='r'&&N[0].b===1;
       if(!N.length&&!mr){ if(startRep) pend=true; continue; }
       const base=()=>({time:state.time.slice(),key:state.key,clef:state.clef,notes:[],page:pg.no,x0:a,x1:z,y0:s.top,y1:s.bot,S,sys:sysId});
-      let count=1; if(mr||rBar){ const c=(a+z)/2, dg=txt.filter(t=>/^\d$/.test(t.u)&&Math.abs(t.x-(mr?(mr.x0+mr.x1)/2:N[0].x))<S*2.2&&t.y<s.top+S*.2&&t.y>s.top-S*4.5&&(t.music||(mr&&!txt.some(e=>e.u==='='&&Math.abs(e.y-t.y)<S*2&&Math.abs(e.x-t.x)<S*8)))).sort((p,q)=>p.x-q.x); const v=+dg.map(t=>t.u).join(''); if(v>1&&v<200) count=v; }
+      let count=1; if(mr||rBar){ const c=(a+z)/2, dg=txt.filter(t=>/^\d$/.test(t.u)&&Math.abs(t.x-(mr?(mr.x0+mr.x1)/2:N[0].x))<S*2.2&&t.y<s.top+S*.2&&t.y>s.top-S*4.5&&!bracket(t)&&(t.music||(mr&&!txt.some(e=>e.u==='='&&Math.abs(e.y-t.y)<S*2&&Math.abs(e.x-t.x)<S*8)))).sort((p,q)=>p.x-q.x); const v=+dg.map(t=>t.u).join(''); if(v>1&&v<200) count=v; }
       if(mr||rBar){ for(let k=0;k<count;k++){ const B=base(); B.notes.push({r:1,b:1,full:1,dots:0,x:(a+z)/2,y:(s.top+s.bot)/2}); if(k===0&&startRep)B.rs=1; if(k===count-1&&bl[i]&&bl[i].end)B.re=1; bars.push(B);} continue; }
       const B=base(); if(startRep)B.rs=1; if(bl[i]&&bl[i].end)B.re=1;
       if(opt.perc){ B.clef='P'; B.key=0; const L=state.time[0]*96/state.time[1], len=n=>96/n.b*(2-Math.pow(.5,n.dots))*(tri.get(n)||1), tri=new Map(); for(const t of txt) if(t.u==='3'&&t.x>a&&t.x<z&&t.y>s.top-S*8&&t.y<s.bot+S*7) for(const l of [N.filter(n=>n.dir>=0),N.filter(n=>n.dir<=0)]){ let i=0; for(;i+2<l.length;i++) if(l[i].b===l[i+2].b&&l[i].b===l[i+1].b&&l[i].b>2&&Math.abs((l[i].x+l[i+2].x)/2-t.x)<S*1.4){ for(let k=0;k<3;k++) tri.set(l[i+k],2/3); break; } }
@@ -343,11 +353,13 @@ function readPage(pg,state,opt){ let s_=null;
       if(L&&!R&&e.rx>f1.x+S*.5){ if(a===f1){ state.open=f1; state.dangle++; } else a.ss=(a.ss||0)+1; } else if(!L&&R&&e.lx<f0.x) b.se=(b.se||0)+1; else if(L&&R){ a.ss=(a.ss||0)+1; b.se=(b.se||0)+1; } }
     if(f1&&!f1.r&&!state.open&&ends.some(e=>!e.tie&&okL(e,f1)&&e.rx>f1.x1+S*.3)) state.open=f1;
     expression(s,group,flat,my,lineStart);
-    // first / second endings
-    const vt=txt.filter(t=>t.u[0]==='1'||t.u[0]==='2').filter(t=>t.y<s.top-S*.3&&t.y>s.top-S*8);
-    for(const t of vt){ if(txt.some(q=>q!==t&&/\d/.test(q.u)&&Math.abs(q.y-t.y)<S&&Math.abs(q.x-t.x)<S*1.6)) continue;
-      const l=sv.H.find(h=>h.y<t.y&&h.y>t.y-S*2.6&&h.x0<=t.x0+S*.4&&h.x0>t.x0-S*2&&h.x1-h.x0>S*3); if(!l) continue;
-      for(let i=lineStart;i<bars.length;i++){ const c=(Math.max(bars[i].x0,l.x0)+Math.min(bars[i].x1,l.x1))/2,ov=Math.min(bars[i].x1,l.x1)-Math.max(bars[i].x0,l.x0); if(ov>(bars[i].x1-bars[i].x0)*.5) bars[i].volta=+t.u[0]; } }
+    // first / second endings. In a full score they are printed above the top part only, and count for all
+    const NL=bars.slice(lineStart); let br=brackets(s); for(let k=group.indexOf(s)-1;k>=0&&!br.length;k--) br=brackets(group[k]);
+    /* a bracket that ran off the end of the line above goes on here without a number */
+    if(state.volta&&NL.length&&!(br[0]&&br[0].x0<NL[0].x0+(NL[0].x1-NL[0].x0)*.5)){ const n0=NL[0].notes[0], h=sv.H.find(h=>!ST.some(q=>q.S&&h.y>q.top-S*.5&&h.y<q.bot+S*.5)&&(higher(h,s)||higher(h,group[0]||s))&&h.x1-h.x0>S*3&&h.x0<(n0&&n0.x!==undefined?n0.x:NL[0].x1)+S&&h.x1>NL[0].x1-S*2&&!hooks(h.y).some(v=>v.x<h.x0+S*.5)&&(hooks(h.y).length||h.x1>NL[0].x1-S*2)); if(h) br.unshift({y:h.y,x0:h.x0,x1:Math.min(h.x1,br[0]?br[0].x0:1e9),n:state.volta}); }
+    state.volta=0;
+    for(const l of br){ let last=null; for(const b of NL){ const ns=b.notes.filter(n=>n.x!==undefined&&!n.full), ov=Math.min(b.x1,l.x1)-Math.max(b.x0,l.x0), hit=ns.length?ns.filter(n=>n.x>l.x0-S*1.2&&n.x<l.x1+S*.3).length>ns.length/2:ov>(b.x1-b.x0)*.4; if(hit&&ov>S){ b.volta=l.n; last=b; } }
+      if(last&&last===NL[NL.length-1]&&!last.re&&l.x1>last.x1-S*1.2&&!hooks(l.y).some(v=>Math.abs(v.x-l.x1)<S*.6)) state.volta=l.n; }
     const r=v=>Math.round(v*10)/10, lim=s.bot+S*11, obs=[]; const ob=b=>{ if(b.y1>s.bot+S*.3&&b.y0<lim&&b.x1-b.x0<(s.x1-s.x0)*.8) obs.push([r(b.x0),r(b.y0),r(b.x1),r(b.y1)]); };
     pg.glyphs.forEach(g=>{ if(g.b) ob(g.b); else if(g.u.trim()) ob({x0:g.x,x1:g.x1,y0:g.y-g.size*.7,y1:g.y+g.size*.2}); }); pg.shapes.forEach(q=>ob(q.b)); pg.vl.forEach(v=>{ if(v.y1-v.y0<S*9) ob({x0:v.x-.3,x1:v.x+.3,y0:v.y0,y1:v.y1}); }); ledger.forEach(l=>ob({x0:l.x0,x1:l.x1,y0:l.y-.2,y1:l.y+.2}));
     out.sys.push({id:sysId,page:pg.no,x0:s.x0,x1:s.x1,top:s.top,bot:s.bot,S,obs,next:ST.reduce((a,q)=>q.top>s.bot&&q.top<a?q.top:a,1e9),...(pg.limit?{lim:pg.limit}:{})});
@@ -365,7 +377,7 @@ function readPage(pg,state,opt){ let s_=null;
       else if(t==='fermata'){ const n=near(q.x); if(Math.abs(n.x-q.x)<S*2||n.full) n.ferm=1; } else if(t==='breath'||t==='caesura'){ const n=flat.filter(n=>n.x<q.x).pop(); if(n&&!n.r) n.breath=1; }
       else if(t==='trill'&&on.length){ const n=near(q.x,on); if(Math.abs(n.x-q.x)<S*2) n.trill=1; } else if(t==='segno'){ const b=B[edge(q.b.x0)]; if(b) b.segno=1; } else if(t==='coda') out.codas.push({x:q.x,edge:edge(q.x),from,y:q.cy,s}); }
     for(const q of my) if(q.c==='dot'&&on.length){ const n=near(q.x,on); const dy=Math.min(Math.abs(q.cy-n.y),n.sy0===undefined?1e9:Math.min(Math.abs(q.cy-n.sy0),Math.abs(q.cy-n.sy1))); if(Math.abs(n.x-q.x)<S*.6&&dy>S*.55&&dy<S*4) n.stac=1; }
-    for(const n of on) if(n.stac){ n.art=n.art==='ten'?'port':n.art||'stac'; delete n.stac; }
+    for(const n of on) if(n.stac){ if(n.art==='acc'||n.art==='marc') n.dotted=1; n.art=n.art==='ten'?'port':n.art||'stac'; delete n.stac; }
     // hairpins and words belong to the nearest staff
     
     for(const h of hair.filter(h=>under((h.x0+h.x1)/2,h.y)===s&&h.x0<s.x1&&h.x1>s.x0).sort((a,b)=>a.x0-b.x0)){ const a=near(h.x0+S*.6), z=after(h.x1-S*.1), go=state.hair===h.t&&h.x0<flat[0].x-S*.2; state.hair=null; if(!go) a.hp=h.t; if(z&&(z!==a||go)) z.hpe=1; else if(!z) state.hair=h.t; }

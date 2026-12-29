@@ -64,8 +64,11 @@ function derive(song){ let tie=null; song.bars.forEach(b=>{ const st={},ka=keyAl
     n.a=a; n.m=12*(n.o+1)+SEMI[n.s]+a; tie=n.tie?n:null; } }); return song; }
 
 /* bars whose beats do not add up; pick-up bars and bars split by a repeat are fine */
+/* a last bar may be printed short. It is believed when nothing is missing on the paper: after its last note there is no more
+   room than the same kind of note has elsewhere */
+function shortEnd(song,b){ const N=b.notes, z=N[N.length-1]; if(!z||z.r) return false; if(z.x===undefined||b.x1===undefined) return true; const room=[], S=b.S||8; for(const q of song.bars) if(q!==b) q.notes.forEach((n,j)=>{ if(!n.r&&n.b===z.b&&n.dots===z.dots&&n.x!==undefined){ const x=q.notes[j+1]?q.notes[j+1].x:q.x1; if(x>n.x) room.push((x-n.x)/(q.S||8)); } }); if(room.length<3) return false; room.sort((a,b)=>a-b); return (b.x1-z.x)/S<=room[Math.floor(room.length*.9)]*1.1&&(N[0].x-b.x0)/S<=8; }
 function check(song){ const B=song.bars,out=[]; B.forEach((b,i)=>{ b.bad=0; const s=barSum(b),L=barLen(b); if(Math.abs(s-L)<.01) { if(b.notes.some(n=>n.warn)) {b.bad=2;out.push(i);} return; }
-    if(s<L){ if(i===0) return; if(i===B.length-1&&Math.abs(barSum(B[0])+s-L)<.01) return; const nx=B[i+1],pv=B[i-1]; if(nx&&(b.re||nx.rs)&&Math.abs(s+barSum(nx)-L)<.01) return; if(pv&&(pv.re||b.rs)&&Math.abs(s+barSum(pv)-L)<.01) return; if((b.re||i===B.length-1)&&barSum(B[0])<barLen(B[0])&&Math.abs(barSum(B[0])+s-L)<.01) return; }
+    if(s<L){ if(i===0) return; if(i===B.length-1&&Math.abs(barSum(B[0])+s-L)<.01) return; const nx=B[i+1],pv=B[i-1]; if(nx&&(b.re||nx.rs)&&Math.abs(s+barSum(nx)-L)<.01) return; if(pv&&(pv.re||b.rs)&&Math.abs(s+barSum(pv)-L)<.01) return; if(i===B.length-1&&!b.notes.some(n=>n.warn)&&shortEnd(song,b)) return; if((b.re||i===B.length-1)&&barSum(B[0])<barLen(B[0])&&Math.abs(barSum(B[0])+s-L)<.01) return; }
     if(s<L&&[B[i-1],B[i+1]].some(q=>q&&barSum(q)<L&&Math.abs(barSum(q)+s-L)<.01)) return;
     b.bad=1; out.push(i); }); return out; }
 const beats=(b)=>{ const u=96/b.time[1], f=x=>{const w=Math.floor(x/u+.001),r=x/u-w;return (w||!r?w:'')+(Math.abs(r-.5)<.02?'½':Math.abs(r-.25)<.02?'¼':Math.abs(r-.75)<.02?'¾':r>.02?'+':'');}; return [f(barSum(b)),b.time[0]]; };
@@ -110,7 +113,7 @@ const label=(f,tight)=>f===null||f===undefined?'–':f.slice(0,2)==='k:'?(f.leng
 
 /* ---- playing order: repeats, endings, D.C., D.S., Fine and Coda ---- */
 function order(song){ const B=song.bars,out=[],done=new Set(); let start=0,pass=1,inV=false,guard=0;
-  for(let i=0;i<B.length&&guard++<4000;){ const b=B[i]; if(b.rs&&start!==i){start=i;pass=1;} if(inV&&!b.volta&&pass===2){start=i;pass=1;} inV=!!b.volta;
+  for(let i=0;i<B.length&&guard++<4000;){ const b=B[i]; /* after a repeat, the next one goes back to here when it has no sign of its own */ if(i&&B[i-1].re&&done.has(i-1)&&pass===2&&!b.volta&&start<i){start=i;pass=1;} if(b.rs&&start!==i){start=i;pass=1;} if(inV&&!b.volta&&pass===2){start=i;pass=1;} inV=!!b.volta;
     if(b.volta&&b.volta!==pass){i++;continue;} out.push(i); if(b.re&&!done.has(i)){done.add(i);pass=2;i=start;inV=false;continue;}
     if(b.jump){ let j=0; if(b.jump==='DS') for(let q=i;q>=0;q--) if(B[q].segno){j=q;break;} let coda=-1; for(let q=B.length-1;q>0;q--) if(B[q].coda){coda=q;break;} const last=v=>{ let q=v; while(B[q]&&B[q].volta) q++; return !(B[q-1]&&B[q-1].volta>B[v].volta); }; let gone=false;
       for(;j<B.length&&guard++<4000;){ const c=B[j]; if(!gone&&c.volta&&!last(j)){j++;continue;} out.push(j); if(!gone&&c.fine&&b.al!=='coda') break; if(!gone&&coda>0&&b.al!=='fine'&&(c.tocoda||j===i)){ gone=true; j=coda; continue; } if(!gone&&j===i) break; j++; }
@@ -138,7 +141,7 @@ function express(song,T,on,any){ const E=T.ev,bar=k=>barLen(song.bars[E[k].i]); 
   const at=(arr,v)=>{ let a=0,b=arr.length-1; while(a<b){ const m=(a+b+1)>>1; if(arr[m]<=v)a=m; else b=m-1; } return a; }; const ts=E.map(e=>e.t); ts.push(T.total);
   T.W=t=>{ const k=Math.min(E.length-1,at(ts,t)); return w[k]+(t-ts[k])*E[k].rate; }; T.T=v=>{ const k=Math.min(E.length-1,at(w,v)); return ts[k]+(v-w[k])/E[k].rate; };
   // style: length, joined to the next note, joined from the last one
-  let open=0,style=''; if(on) for(const e of E){ const n=e.n; if(n.style) style=n.style; const was=open; open=Math.max(0,open-(n.se||0))+(n.ss||0); const h=e.head; if(!e.cont){ h.art=n.art||(style==='stacc'?'stac':''); h.leg=(was>0||style==='legato')&&!!h.after; } h.link=open>0||style==='legato'; h.br=n.breath; const nx=E[E.indexOf(e)+1]; if(nx) nx.head.after=!n.r&&!n.breath; }
+  let open=0,style=''; if(on) for(const e of E){ const n=e.n; if(n.style) style=n.style; const was=open; open=Math.max(0,open-(n.se||0))+(n.ss||0); const h=e.head; if(!e.cont){ h.dotted=n.dotted; h.art=n.art||(style==='stacc'?'stac':''); h.leg=(was>0||style==='legato')&&!!h.after; } h.link=open>0||style==='legato'; h.br=n.breath; const nx=E[E.indexOf(e)+1]; if(nx) nx.head.after=!n.r&&!n.breath; }
   return T; }
 /* con: the shared bar order, bar lengths and clock when several parts play together */
 function timeline(song,flat,follow=true,con){ const ev=[],bars=[]; let t=0; const seq=con?con.seq:flat?song.bars.map((_,i)=>i):order(song); let prev=null;

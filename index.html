@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="29c">
+<html lang="en" data-v="29d">
 <head>
 <meta charset="utf-8">
 <title>Brass Play-Along</title>
@@ -141,17 +141,21 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 <style>
 #check{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--paper);color:var(--ink)}
 #scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:14px 16px 28px}
-#scroll>*{max-width:1000px;margin-inline:auto}
+#scroll>*{max-width:1120px;margin-inline:auto}
 #sum{flex-wrap:wrap;display:flex;gap:8px;align-items:center;position:sticky;top:-14px;z-index:2;background:var(--paper);padding:10px 0;margin-top:-10px;box-shadow:0 1px 0 var(--line)}#sum button{white-space:nowrap;padding:0 9px;font-size:15px}#sum #toPlay{margin-right:auto}
-#sumT{margin:12px 0}
+#sumT{margin:12px auto}
 #sum button{border:1.500px solid var(--ink);font-weight:600}
 #sum button.main{border-color:var(--gold)}
 #hint{background:#fff0c9;color:#3a2700;border-radius:10px;padding:10px 14px;margin-bottom:12px}
 #hint button{font-weight:700;text-decoration:underline;padding:0 6px}
-.sys{padding:12px 0;border-top:1px solid var(--line)}
+.sys{padding:12px 0;border-top:1px solid var(--line)}.sys:has(.pair){border:0;padding:0}
 .sys small{color:var(--soft);font-size:13px;display:block}
-.sys canvas{width:100%;display:block;background:#fff}
-.sys [data-q]+[data-q]{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.pair{position:relative;width:calc(var(--w) + 18px);max-width:100%;border:1px solid var(--line);border-radius:12px;padding:8px;margin:0 auto 16px 0;overflow:hidden;background:#e9f4f3}
+.pair canvas{display:block;background:#fff;width:var(--w);height:90px;margin:-8px 0 0 -8px;box-sizing:content-box;padding:8px;border-radius:11px 11px 0 0}
+.pair .eng{color:#0a5a63}.pair .on{position:absolute;inset:0 8px;pointer-events:none}.pair .on i{position:absolute;top:0;bottom:0;border-radius:6px}.pair .on .bad{background:#c23b221c;box-shadow:inset 0 0 0 1.500px #c23b2266}.pair .on .bsel{background:#0b46500f}.pair .on .up{background:#f5bb3555;box-shadow:inset 0 0 0 1px #b98200}
+.pair .say{position:relative;background:#e9f4f3;margin:0 -8px -8px;padding:2px 10px 8px}
+#sumK{display:flex;gap:18px;font-size:14px;margin:0 auto 12px}#sumK span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;border:1px solid var(--line);background:#fff}#sumK .k2{color:#0a5a63;font-weight:600}#sumK .k2::before{background:#cfe8e5}#sumK[hidden]{display:none}
+.sys [data-q]:not(.pair)+[data-q]{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
 .sys .eng{cursor:pointer;padding-top:4px}
 .mus .bad{fill:#c23b2226}.mus .sel{fill:var(--gold)}.mus .bsel{fill:#0b465012}
 .why{color:var(--red);font-size:14px;font-weight:600;margin:2px 0}
@@ -166,7 +170,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 </style>
 <section id="check" role="tabpanel" hidden>
   <div id="scroll">
-    <div id="sum"><button id="toPlay" class="main">Back to playing</button><button id="undo" hidden>Undo</button><button id="nextBad" hidden>Next to check</button><button id="sayB2">Report</button></div><p id="sumT"></p>
+    <div id="sum"><button id="toPlay" class="main">Back to playing</button><button id="undo" hidden>Undo</button><button id="nextBad" hidden>Next to check</button><button id="sayB2">Report</button></div><p id="sumT"></p><p id="sumK" hidden><span class="k1">Printed</span><span class="k2">What the app read</span></p>
     <div id="hint" hidden></div><div id="systems"></div>
   </div>
   <div id="ed" hidden></div>
