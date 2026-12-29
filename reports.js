@@ -2,7 +2,7 @@
    player sends them. */
 const Reports = (() => {
   'use strict';
-  const APP = '2026-12-30a',
+  const APP = '2026-12-30b',
     KEEP = 250,
     ROOM = 12e6,
     HOME = 'https://brasshow.pages.dev',

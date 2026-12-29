@@ -198,6 +198,12 @@ function use(r, go) {
   rec = upgrade(r);
   song = tr().song;
   set = tr().set;
+  /* pieces saved when one part could be put in front of the others: the rest are simply off now */
+  if (rec.tracks.some(t => t.focus))
+    for (const t of rec.tracks) {
+      t.mute = !t.focus;
+      delete t.focus;
+    }
   undo = [];
   sel = null;
   if (!song.tempo) {
@@ -267,15 +273,12 @@ function refresh(all) {
     $('loopA').value = loop.a;
     $('loopB').value = loop.b;
     if (audioReady) Sound.load(smpOf(tr()));
-    $('seg').hidden = $('partQ').hidden = !band();
+    $('seg').hidden = $('bandN').hidden = !band();
+    $('bandN').textContent = many(rec.tracks.length, 'part');
+    Instrument.mount($('myTab').querySelector('.hn'), set.inst);
+    $('myN').textContent = trackName(tr());
     $('instBtn').hidden = band();
     fillNear();
-    if (band())
-      $('partQ').innerHTML = rec.tracks
-        .map(
-          (t, i) => `<option value="${i}"${i === rec.cur ? ' selected' : ''}>${esc(trackName(t))}</option>`,
-        )
-        .join('');
     setMode();
     drawTiles();
     $('voicesBtn').hidden = !rec.voices;

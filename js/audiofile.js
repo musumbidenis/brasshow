@@ -210,15 +210,15 @@ function audReset() {
   $('aGo').hidden = false;
   $('aGo').textContent = 'Make the audio';
   const q = auWhat(),
-    n = rec.tracks.filter(heard).length,
+    n = rec.tracks.filter(picked).length,
     N = rec.tracks.length;
   $('aInfo').textContent =
     q === 'one'
       ? `${trackName(tr())} alone.`
       : q === 'band'
         ? n
-          ? `${n === N ? `All ${N} parts` : `${n} of ${N} parts`} together, with the volumes set in the mixer.`
-          : 'Every part is muted in the mixer.'
+          ? `${n === N ? `All ${N} parts` : `${n} of ${N} parts`} together, with the volumes set in Band, Parts.`
+          : 'Every part is turned off. Turn some on in Band, Parts.'
         : `${N} files, one for each part, packed in one zip file.`;
   $('aGo').disabled = q === 'band' && !n;
 }
@@ -287,7 +287,7 @@ $('aGo').onclick = async () => {
       blob = await zip(F);
       ext = 'zip';
     } else {
-      const on = rec.tracks.map((t, i) => i).filter(i => heard(rec.tracks[i])),
+      const on = rec.tracks.map((t, i) => i).filter(i => picked(rec.tracks[i])),
         cut = on.length > 1 ? 1 - 6.5 * Math.log10(on.length) : 0;
       blob = await audioFile(
         plan,

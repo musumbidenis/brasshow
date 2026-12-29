@@ -178,13 +178,13 @@ $('addP').onclick = () => {
 const BRASS = 'trumpet soprano horn fhorn valve trombone euph ebass tuba'.split(' ');
 $('instBtn').onclick = () => {
   stop();
-  const row = k =>
-    `<button data-i="${k}" aria-pressed="${k === set.inst}">${esc(INST[k].name)}${k === set.inst ? ICO('M5 12.500l4.500 4.500L19 7.500') : ''}</button>`;
+  const row = k => card(k, INST[k].name, k === set.inst);
   $('inL').innerHTML = BRASS.map(row).join('');
   $('inL2').innerHTML = Object.keys(INST)
     .filter(k => !BRASS.includes(k))
     .map(row)
     .join('');
+  for (const id of ['inL', 'inL2']) drawCards($(id), k => k);
   $('inMore').open = !BRASS.includes(set.inst);
   $('instDlg').showModal();
   $('instDlg').scrollTop = 0;

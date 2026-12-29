@@ -1,5 +1,25 @@
 /* ---- the band ---- */
-$('partQ').onchange = () => setCur(+$('partQ').value);
+/* one instrument on a card, drawn: used for the players of a band and for the choice of instrument */
+const card = (k, name, on) =>
+    `<button data-i="${k}" aria-pressed="${on}"><span class="hn"></span><b>${esc(name)}</b></button>`,
+  drawCards = (el, inst) =>
+    el.querySelectorAll('[data-i]').forEach(b => Instrument.mount(b.querySelector('.hn'), inst(b.dataset.i)));
+function whoPlays() {
+  $('whL').innerHTML = rec.tracks.map((t, i) => card(i, trackName(t), i === rec.cur)).join('');
+  drawCards($('whL'), i => rec.tracks[i].set.inst);
+  $('whoDlg').showModal();
+  $('whoDlg').scrollTop = 0;
+}
+$('whL').onclick = e => {
+  const b = e.target.closest('[data-i]');
+  if (!b) return;
+  $('whoDlg').close();
+  setCur(+b.dataset.i);
+};
+$('whIn').onclick = () => {
+  $('whoDlg').close();
+  $('instBtn').click();
+};
 for (const [b, f] of [
   ['checkBtn', () => show('check')],
   ['voicesBtn', () => assign()],
@@ -57,25 +77,30 @@ $('titleBtn').onclick = () => names();
 $('menuBtn').onclick = () => {
   menuFor('song');
 };
-$('mixBtn').onclick = () => {
+/* one panel, opened from two places: Practice from the play bar, and the parts of the band from the Band tab */
+let panelBy = 'mixBtn';
+function openPanel(by) {
   const d = $('mixDlg');
-  if (d.open) return d.close();
+  panelBy = by;
   drawMix();
-  easy(true);
+  if (by === 'partsBtn') partsPane();
+  else easy(true);
   panel();
   d.show();
-  $('eH').focus({ preventScroll: true });
+  $(by === 'partsBtn' ? 'mhT' : 'eH').focus({ preventScroll: true });
   catchBack('mix', () => d.close());
-  $('mixBtn').setAttribute('aria-expanded', true);
-};
+  $(by).setAttribute('aria-expanded', true);
+}
+$('mixBtn').onclick = () => ($('mixDlg').open ? $('mixDlg').close() : openPanel('mixBtn'));
+$('partsBtn').onclick = () => openPanel('partsBtn');
 $('mixDlg').addEventListener('close', () => {
-  $('mixBtn').setAttribute('aria-expanded', false);
+  for (const b of ['mixBtn', 'partsBtn']) $(b).setAttribute('aria-expanded', false);
   dropBack('mix');
 });
 $('mixDlg').onkeydown = e => {
   if (e.key === 'Escape') {
     $('mixDlg').close();
-    $('mixBtn').focus();
+    $(panelBy).focus();
   }
 };
 /* a tap outside only closes the panel; it must not also move the place in the music */
@@ -89,15 +114,8 @@ document.addEventListener('pointerdown', e => {
   addEventListener('click', eat, { capture: true, once: true });
   setTimeout(() => removeEventListener('click', eat, true), 600);
 });
-const SPK =
-    '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/>',
-  LOUD = SPK + '<path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/></svg>',
-  QUIET = SPK + '<path d="M17 9.500l5 5M22 9.500l-5 5"/></svg>';
 const ICO = d =>
     `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`,
-  EAR = ICO(
-    'M4 15v-3a8 8 0 0 1 16 0v3M4 14h3v6H5.500A1.500 1.500 0 0 1 4 18.500zM20 14h-3v6h1.500a1.500 1.500 0 0 0 1.500-1.500z',
-  ),
   DOWN = ICO('M7 10l5 5 5-5');
 const SOUNDS = [
   ['', 'Its own sound'],
@@ -129,7 +147,7 @@ function drawMix() {
           ? pc
             ? ''
             : pick(t, nm)
-          : `<input type="range" min="-18" max="8" step="1" value="${t.vol || 0}" aria-label="Volume of ${nm}"><button class="ix" data-m="focus" aria-label="Focus on ${nm}">${EAR}</button><button class="ix" data-m="mute" aria-label="Mute ${nm}"></button><button class="ix" data-m="more" aria-expanded="${opened === i}" aria-label="More for ${nm}">${DOWN}</button>${off ? `<small class="warn">${t.song.bars.length} bars, the rest have ${con.N}</small>` : ''}${opened === i ? `<div class="xt"><label>Name<button data-m="name" class="lk">Edit</button></label>${pc ? '' : `<label>Sound${pick(t, nm)}</label>`}<label>Show in the score<input type="checkbox" data-m="hide"${t.hide ? '' : ' checked'}></label></div>` : ''}`) +
+          : `<input type="range" min="-18" max="8" step="1" value="${t.vol || 0}" aria-label="Volume of ${nm}"><input type="checkbox" data-m="on" aria-label="Play ${nm}"><button class="ix" data-m="more" aria-expanded="${opened === i}" aria-label="More for ${nm}">${DOWN}</button>${off ? `<small class="warn">${t.song.bars.length} bars, the rest have ${con.N}</small>` : ''}${opened === i ? `<div class="xt"><button data-m="only" class="lk">Play only this one</button><label>Name<button data-m="name" class="lk">Edit</button></label>${pc ? '' : `<label>Sound${pick(t, nm)}</label>`}${i === rec.cur ? '' : `<label>Show in the score<input type="checkbox" data-m="hide"${t.hide ? '' : ' checked'}></label>`}</div>` : ''}`) +
         '</li>'
       );
     })
@@ -143,34 +161,25 @@ function syncMix() {
   let n = 0;
   [...$('mixL').children].forEach((li, i) => {
     const t = rec.tracks[i],
-      on = heard(t),
+      on = picked(t) || !band(),
       q = m => li.querySelector(`[data-m=${m}]`);
     if (on) n++;
     li.className = (i === rec.cur ? 'me' : '') + (on ? '' : ' off');
-    if (i === rec.cur) q('show').setAttribute('aria-current', 'true');
-    else q('show').removeAttribute('aria-current');
-    if (q('focus')) q('focus').setAttribute('aria-pressed', !!t.focus);
-    const b = q('mute');
-    if (b) {
-      b.setAttribute('aria-pressed', !!t.mute);
-      const g = t.mute ? QUIET : LOUD;
-      if (b.dataset.g !== String(!!t.mute)) {
-        b.innerHTML = g;
-        b.dataset.g = !!t.mute;
-      }
-    }
+    if (q('on')) q('on').checked = on;
   });
   const N = rec.tracks.length;
   $('mixN').textContent =
     N < 2
       ? ''
       : n === N
-        ? `All ${N} parts playing`
+        ? `All ${N} are on`
         : n
-          ? `${n} of ${N} parts playing`
-          : 'Every part is muted';
+          ? `${n} of ${N} are on`
+          : 'All are off. Turn on the ones you want.';
   $('mixN').parentNode.hidden = N < 2;
-  $('mixAll').hidden = !rec.tracks.some(t => t.vol || t.mute || t.focus);
+  $('mixAll').hidden = !rec.tracks.some(t => t.vol);
+  $('onOff').hidden = N < 2;
+  fillNear();
   fills();
 }
 const fills = () =>
@@ -183,20 +192,24 @@ function easy(on, tabTo) {
   d.classList.toggle('plain', on);
   $('easy').hidden = !on;
   d.querySelector('.mh').hidden = on;
-  $('toMix').hidden = !band();
-  $('mt0').textContent = band() ? 'Parts' : 'Sound';
+  /* the parts of a band have their own place, on the Band tab */
+  $('mhT').hidden = true;
+  $('mixTabs').hidden = $('mixBack').hidden = false;
+  $('mt0').hidden = band();
   if (on) for (const k of [0, 1, 2]) $('mp' + k).hidden = true;
   else {
     mixTab(tabTo);
     $('mt' + ['mix', 'prac', 'look'].indexOf(tabTo)).focus({ preventScroll: true });
-    if (tabTo === 'mix' && band()) {
-      const m = $('mixL').querySelector('.me'),
-        P = $('mp0');
-      P.scrollTop = m.offsetTop - P.offsetTop > P.clientHeight - 70 ? m.offsetTop - P.offsetTop - 90 : 0;
-    }
   }
 }
-$('toMix').onclick = () => easy(false, 'mix');
+function partsPane() {
+  const d = $('mixDlg');
+  d.classList.remove('plain');
+  $('easy').hidden = true;
+  d.querySelector('.mh').hidden = $('mhT').hidden = false;
+  $('mixTabs').hidden = $('mixBack').hidden = true;
+  mixTab('mix');
+}
 $('toMore').onclick = () => easy(false, 'prac');
 $('mixBack').onclick = () => {
   easy(true);
@@ -219,27 +232,29 @@ $('mixTabs').onclick = e => {
 $('mixTabs').onkeydown = e => {
   const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!d) return;
-  const T = ['mix', 'prac', 'look'],
-    k = (T.indexOf(mtab) + d + 3) % 3;
-  mixTab(T[k]);
-  $('mt' + k).focus();
+  const T = band() ? ['prac', 'look'] : ['mix', 'prac', 'look'],
+    k = T[(T.indexOf(mtab) + d + T.length) % T.length];
+  mixTab(k);
+  $('mt' + ['mix', 'prac', 'look'].indexOf(k)).focus();
 };
 $('mixX').onclick = $('easyX').onclick = () => {
   $('mixDlg').close();
-  $('mixBtn').focus();
+  $(panelBy).focus();
 };
 $('mixAll').onclick = () => {
-  const f = solo();
-  rec.tracks.forEach(t => {
-    t.vol = 0;
-    t.mute = t.focus = false;
-  });
+  rec.tracks.forEach(t => (t.vol = 0));
   $('mixL')
     .querySelectorAll('input[type=range]')
     .forEach(x => (x.value = 0));
   mixed();
-  if (f && tab !== 'my') redraw();
 };
+const turnOn = f => {
+  rec.tracks.forEach((t, i) => (t.mute = !f(i)));
+  mixed();
+  if (tab !== 'my') redraw();
+};
+$('allOn').onclick = () => turnOn(() => true);
+$('allOff').onclick = () => turnOn(() => false);
 const redraw = () => {
     lay = flay = null;
     setMode();
@@ -258,11 +273,9 @@ $('mixL').onclick = e => {
   const t = rowOf(e),
     i = rec.tracks.indexOf(t),
     m = b.dataset.m;
-  if (m === 'show') {
-    setCur(i);
-    syncMix();
-    return;
-  }
+  /* the name is an easy place to tap: it turns the part on or off, like the switch */
+  if (m === 'show') return band() ? turnOn(k => (k === i ? !picked(t) : picked(rec.tracks[k]))) : undefined;
+  if (m === 'only') return turnOn(k => k === i);
   if (m === 'name') {
     $('mixDlg').close();
     names(i);
@@ -275,16 +288,6 @@ $('mixL').onclick = e => {
     if (opened === i) $('mixL').children[i].scrollIntoView({ block: 'nearest' });
     return;
   }
-  if (m === 'focus') {
-    t.focus = !t.focus;
-    if (t.focus) t.mute = false;
-  } else if (heard(t)) t.mute = true;
-  else {
-    t.mute = false;
-    if (solo()) t.focus = true;
-  }
-  mixed();
-  if (tab !== 'my') redraw();
 };
 $('mixL').oninput = e => {
   if (e.target.type !== 'range') return;
@@ -296,6 +299,7 @@ $('mixL').oninput = e => {
 $('mixL').onchange = e => {
   const m = e.target.dataset.m,
     t = m && rowOf(e);
+  if (m === 'on') turnOn(k => (k === rec.tracks.indexOf(t) ? e.target.checked : picked(rec.tracks[k])));
   if (m === 'smp') {
     t.smp = e.target.value;
     if (t.smp) Sound.load(t.smp);
@@ -303,11 +307,6 @@ $('mixL').onchange = e => {
   }
   if (m === 'hide') {
     t.hide = !e.target.checked;
-    if (rec.tracks.every(q => q.hide)) {
-      t.hide = false;
-      e.target.checked = true;
-      toast('At least one part has to stay in the score.');
-    }
     persist();
     if (tab !== 'my') redraw();
   }
@@ -523,7 +522,10 @@ function fillSetup() {
   $('voice').value = tr().voice || 'hi';
   $('voiceRow').hidden = !onPaper(file()) || !!tr().vid;
   $('partRow').hidden = !band();
-  if (band()) $('part').innerHTML = $('partQ').innerHTML;
+  if (band())
+    $('part').innerHTML = rec.tracks
+      .map((t, i) => `<option value="${i}">${esc(trackName(t))}</option>`)
+      .join('');
   $('part').value = rec.cur;
 }
 $('setupBtn').onclick = () => {

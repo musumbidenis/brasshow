@@ -69,14 +69,15 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 ## Full scores and bands
 
 - Open a full score, a score with its parts, or choose several part files together. They play as one band on one clock.
-- Pick the part to show from the list, or press **Band** to see every staff with a moving line.
+- Tap the instrument's name to choose another player's part, or press **Band** to see every staff with a moving line.
 - **Booklets**: open one PDF holding many songs. The app finds where each song starts, lets you check the list, asks once for the instrument, then reads the songs one by one. Search, tag, reorder, step to the next song, send the whole booklet, or save it as one fingered PDF with a contents page. Scanned pages are named and left out.
 - **Photos and scans**: `scan.js` evens out the light, straightens the page, traces every staff and lays it flat. A small detector (`scan-model.js`, 110 KB) then finds the signs, and `reader.js` turns them into notes as it does for a PDF. It all runs on the phone, in a worker. The detector was trained on LilyPond pages redrawn in seven music fonts and spoiled like real prints, scans and photographs.
 - **Problem reports** (in the menu): bars that do not add up, corrections, unknown signs, files that fail and app errors are noted on the device (`reports.js`). Nothing is sent until the player taps Send. `functions/api/report.js` puts sent reports into a private D1 database (binding `REPORTS`). `node tests/reports.js cases.json` replays corrected bars as tests; keep those files out of this repository. Reports carry pictures of the app and of the printed music. The branch `checks` holds all the reading tests, the training tools and `HOWTO.md`, the guide for working through reports.
 - **My music** is the first screen: every song, booklet and pocket booklet, with search. **Add music** takes a photo or a file.
-- **Practice** (right of the play bar) holds the metronome, count-in, fingerings, note names and size. **More settings** holds the mixer, speed training, key, layout and the rest.
+- **Practice** (right of the play bar) holds the metronome, count-in, fingerings, note names and size. **More settings** holds speed training, key, layout and the rest.
 - **Wait for me** (in Practice, on trial) listens through the microphone and moves on at the right note, in any octave. The sound never leaves the device.
-- **Band** shows the score with the instruments below. On a phone it shows the player's own part and two others, large enough to read; **All parts** shows everything.
+- **Your instrument** is the first tab of a piece with several parts. It carries the instrument's name and picture, plays that part alone, and a second tap opens a sheet of instruments to choose from.
+- **Band** plays the parts together, with the score above and the instruments below. **Parts** turns each one on or off and sets its volume; the score follows the choice. On a phone it shows the player's own line and two others, large enough to read; **Show all lines** shows everything.
 - **Edit title and names** (in the menu, or tap the title) renames the piece and every part, on screen and in saved files.
 - **Save as PDF with fingerings** (in the menu) sets this part, or every part, out afresh on A4: long rests gathered, lines and pages evenly filled, each part on its own page. Where the file was a PDF, the fingerings can go onto its own pages instead.
 - **Save as audio** (in the menu) makes an MP3 of this part or the whole band, or a zip with one MP3 for each part, at any speed, with or without the metronome. The MP3 encoder is lamejs (LGPL, see `lamejs-LICENSE.txt`).
@@ -98,6 +99,6 @@ A score for voices (two staves or four, with or without piano) opens "Who plays 
 
 Brass, French horn, saxophones, clarinets, flute and piccolo have fingerings. Drum kit, side drum, bass drum and cymbals light up as they are struck. Timpani, glockenspiel and other instruments play with note names only. Woodwind fingerings follow the basic charts of the Woodwind Fingering Guide (wfg.woodwind.org). Drum sounds are made in the browser.
 
-## Player bar and mixer panel
+## Player bar and panels
 
-The panel holds volume, each instrument (volume, focus, mute, sound, show in the score), metronome and count-in, speed training, appearance, layout (scroll, paged, sideways, zoom, width), key and concert pitch, playhead and sound delay. Appearance and playhead choices are kept on the device; key, sounds and mixer levels are kept with each piece.
+Practice holds the metronome, count-in, speed training, layout, key and concert pitch. Parts, on the Band tab, holds each instrument: on or off, volume, sound, name, and whether it shows in the score. Choices about the screen are kept on the device; key, sounds and volumes are kept with each piece.

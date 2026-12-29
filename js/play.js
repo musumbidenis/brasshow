@@ -116,17 +116,19 @@ function begin(lead) {
   raf = requestAnimationFrame(frame);
 }
 let players = [];
-/* loudness and place of each part. The part on show stands out a little from the rest */
-const solo = () => rec.tracks.some(q => q.focus),
-  heard = t => !t.mute && (!!t.focus || !solo());
+/* the player's own tab plays that instrument alone; Band plays the parts that are turned on */
+const picked = t => !t.mute,
+  oneOnly = () => tab === 'my' && band(),
+  heard = t => (oneOnly() ? t === tr() : picked(t));
+/* loudness and place of each part. In the band the player's own part stands out a little from the rest */
 function mix() {
   const n = rec.tracks.filter(heard).length,
     cut = n > 1 ? 1 - 6.5 * Math.log10(n) : 0;
   rec.tracks.forEach((t, i) =>
     Sound.mix(
       i,
-      heard(t) ? (t.vol || 0) + cut + (i === rec.cur && n > 1 ? 2.5 : 0) : null,
-      rec.tracks.length > 1 ? 0.65 * Math.sin(i * 2.4) : 0,
+      heard(t) ? (oneOnly() ? 0 : t.vol || 0) + cut + (i === rec.cur && n > 1 ? 2.5 : 0) : null,
+      n > 1 ? 0.65 * Math.sin(i * 2.4) : 0,
     ),
   );
 }

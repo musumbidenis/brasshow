@@ -14,6 +14,11 @@ function setMode() {
   document
     .querySelectorAll('#seg button')
     .forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === 'my') === (tab === 'my')));
+  mix();
+  $('myTab').setAttribute(
+    'aria-label',
+    trackName(tr()) + (tab === 'my' ? ', alone. Choose another instrument' : ', alone'),
+  );
   const q = $('horn').querySelector('.scale');
   if (q) q.setAttribute('viewBox', page() ? '104 0 172 46' : '0 0 424 46');
   $('near').hidden = !band() || tab === 'my';
@@ -42,6 +47,7 @@ const xIn = (G, B, b, t) => B.n0 + (G.at(b.i, Math.max(0, t - b.t)) / G.sum(b.i)
 $('seg').onclick = e => {
   const b = e.target.closest('[data-v]');
   if (!b) return;
+  if (b.dataset.v === 'my' && tab === 'my') return whoPlays();
   tab = b.dataset.v === 'my' ? 'my' : V.tiles ? 'stage' : 'score';
   setMode();
   drawTiles();
@@ -184,52 +190,46 @@ function playTiles(look) {
 /* the whole score: every part on its own staff, lined up beat by beat */
 let flay = null,
   sysIO = null;
-const seen = () => {
-  const F = rec.tracks.some(t => t.focus),
-    l = rec.tracks.map((_, i) => i).filter(i => (F ? rec.tracks[i].focus : !rec.tracks[i].hide));
-  const all = l.length ? l : [rec.cur];
-  return few() ? beside(all) : all;
-};
+/* the score shows the parts that are turned on, and always the player's own */
+const lines = () =>
+    rec.tracks.map((_, i) => i).filter(i => i === rec.cur || (picked(rec.tracks[i]) && !rec.tracks[i].hide)),
+  seen = () => (few() ? beside(lines()) : lines());
 /* on a phone a whole band score is too small to read: show the player's own part with one or two others */
 const slim = () => innerWidth < 560 && !land(),
-  few = () => band() && rec.tracks.length > 3 && slim() && !V.allp,
+  few = () => band() && slim() && !V.allp && lines().length > 3,
   beside = all => {
-    if (!rec.near) {
-      const o = all.filter(i => i !== rec.cur && INST[rec.tracks[i].set.inst].kind !== 'perc');
-      rec.near = [...new Set([o[0], o[o.length - 1]])].filter(i => i !== undefined);
-    }
-    return [...new Set([rec.cur, ...rec.near.filter(i => rec.tracks[i])])].sort((a, b) => a - b);
+    const o = all.filter(i => i !== rec.cur),
+      m = o.filter(i => INST[rec.tracks[i].set.inst].kind !== 'perc');
+    const L = rec.near ? rec.near.filter(i => o.includes(i)) : [m[0], m[m.length - 1]];
+    return [...new Set([rec.cur, ...L.filter(i => i !== undefined)])].sort((a, b) => a - b);
   };
 function fillNear() {
   if (!band()) return;
-  const many = rec.tracks.length > 3 && slim();
-  $('nearAll').hidden = !many;
-  $('nearAll').textContent = V.allp ? 'Fewer parts' : 'All parts';
-  $('nearA').hidden = $('nearB').hidden = !few();
+  const n = rec.tracks.filter(picked).length,
+    N = rec.tracks.length;
+  $('partsN').textContent = n === N ? 'all' : `${n} of ${N}`;
+  $('partsBtn').setAttribute('aria-label', `Parts ${$('partsN').textContent}`);
+  $('nearAll').hidden = !(slim() && lines().length > 3);
+  $('nearAll').textContent = V.allp ? 'Fewer lines' : 'Show all lines';
+  $('nearRow').hidden = !few();
   if (few()) {
-    seen();
+    const o = lines().filter(i => i !== rec.cur),
+      now = seen().filter(i => i !== rec.cur);
     ['nearA', 'nearB'].forEach((id, k) => {
       $(id).innerHTML =
-        '<option value="">No other part</option>' +
-        rec.tracks
-          .map((t, i) => (i === rec.cur ? '' : `<option value="${i}">${esc(trackName(t))}</option>`))
-          .join('');
-      $(id).value = rec.near[k] === undefined || rec.near[k] === rec.cur ? '' : rec.near[k];
+        '<option value="">None</option>' +
+        o.map(i => `<option value="${i}">${esc(trackName(rec.tracks[i]))}</option>`).join('');
+      $(id).value = now[k] ?? '';
     });
   }
   $('tiles').setAttribute('aria-pressed', !!V.tiles);
 }
-for (const [id, k] of [
-  ['nearA', 0],
-  ['nearB', 1],
-])
-  $(id).onchange = () => {
-    const v = $(id).value;
-    rec.near[k] = v === '' ? undefined : +v;
-    persist();
-    fillNear();
-    redraw();
-  };
+$('nearA').onchange = $('nearB').onchange = () => {
+  rec.near = ['nearA', 'nearB'].filter(id => $(id).value !== '').map(id => +$(id).value);
+  persist();
+  fillNear();
+  redraw();
+};
 const keepV = () => mem.set('view', JSON.stringify(V));
 $('nearAll').onclick = () => {
   V.allp = V.allp ? 0 : 1;
