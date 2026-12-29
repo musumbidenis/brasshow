@@ -6,7 +6,7 @@ It runs entirely in the browser. There is no build step and no server, and score
 
 ## Live site
 
-https://brasshow.pages.dev (Cloudflare Pages). Every push to `main` goes live by itself.
+https://brasshow.pages.dev (Cloudflare Pages). Every push to `main` goes live by itself. Push changes to `next` instead: GitHub then runs all the tests, and moves `main` forward only when they pass (`.github/workflows/release.yml`).
 
 To run it on a computer: `python3 -m http.server`, then open `http://localhost:8000`.
 
@@ -35,7 +35,18 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 | File | Job |
 |---|---|
 | `index.html` | Page layout and styles |
-| `app.js` | Opening files, checking notes, playback, saving the PDF |
+| `js/start.js`, `js/store.js` | Starting up, saving on the device, switching between screens |
+| `js/home.js` | My music, the menus, the instrument and print sheets, the backup reminder |
+| `js/files.js`, `js/scanning.js`, `js/photos.js` | Opening PDFs, MusicXML, scans and photos; sending and backing up |
+| `js/score.js`, `js/play.js`, `js/wait.js` | The music on screen, playing it, and Wait for me |
+| `js/band.js`, `js/choir.js` | Several parts, the Practice sheet, choir voices |
+| `js/check.js`, `js/problems.js` | Checking and correcting notes, problem reports |
+| `js/booklets.js`, `js/pocket.js` | Song booklets, pocket booklets |
+| `js/print.js`, `js/audiofile.js` | Saving as PDF and as MP3 |
+| `js/offline.js` | Working without internet, new versions |
+| `app.js` | Only sends phones that still hold the old page to the new one |
+| `vendor/` | Outside code kept with the app: pdf.js, pdf-lib, tesseract.js and the two typefaces |
+| `_headers` | The site's security rules |
 | `reader.js` | Reads notes from a PDF's drawing commands |
 | `symbols.js` | Music symbol shapes for reading and drawing |
 | `music.js` | Fingerings, repeats, MusicXML |
@@ -58,20 +69,23 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 ## Full scores and bands
 
 - Open a full score, a score with its parts, or choose several part files together. They play as one band on one clock.
-- Pick the part to show from the list, or press **Full score** to see every staff with a moving line.
+- Pick the part to show from the list, or press **Band** to see every staff with a moving line.
 - **Booklets**: open one PDF holding many songs. The app finds where each song starts, lets you check the list, asks once for the instrument, then reads the songs one by one. Search, tag, reorder, step to the next song, send the whole booklet, or save it as one fingered PDF with a contents page. Scanned pages are named and left out.
 - **Photos and scans**: `scan.js` evens out the light, straightens the page, traces every staff and lays it flat. A small detector (`scan-model.js`, 110 KB) then finds the signs, and `reader.js` turns them into notes as it does for a PDF. It all runs on the phone, in a worker. The detector was trained on LilyPond pages redrawn in seven music fonts and spoiled like real prints, scans and photographs.
 - **Problem reports** (in the menu): bars that do not add up, corrections, unknown signs, files that fail and app errors are noted on the device (`reports.js`). Nothing is sent until the player taps Send. `functions/api/report.js` puts sent reports into a private D1 database (binding `REPORTS`). `node tests/reports.js cases.json` replays corrected bars as tests; keep those files out of this repository. Reports carry pictures of the app and of the printed music. The branch `checks` holds all the reading tests, the training tools and `HOWTO.md`, the guide for working through reports.
-- **Mixer** has three tabs. Mixer sets volume, mute and focus for each part and adds more part files. Practice holds the metronome, count-in, speed training and key. View holds the layout, what shows on the music, the playhead and the sound delay.
+- **My music** is the first screen: every song, booklet and pocket booklet, with search. **Add music** takes a photo or a file.
+- **Practice** (right of the play bar) holds the metronome, count-in, fingerings, note names and size. **More settings** holds the mixer, speed training, key, layout and the rest.
+- **Wait for me** (in Practice, on trial) listens through the microphone and moves on at the right note, in any octave. The sound never leaves the device.
+- **Band** shows the score with the instruments below. On a phone it shows the player's own part and two others, large enough to read; **All parts** shows everything.
 - **Edit title and names** (in the menu, or tap the title) renames the piece and every part, on screen and in saved files.
 - **Save as PDF with fingerings** (in the menu) sets this part, or every part, out afresh on A4: long rests gathered, lines and pages evenly filled, each part on its own page. Where the file was a PDF, the fingerings can go onto its own pages instead.
 - **Save as audio** (in the menu) makes an MP3 of this part or the whole band, or a zip with one MP3 for each part, at any speed, with or without the metronome. The MP3 encoder is lamejs (LGPL, see `lamejs-LICENSE.txt`).
 - **Loop**: press and hold a bar, then drag to the last one. With a mouse, just drag.
 - **Zoom**: pinch the music with two fingers.
-- **Send this score to another player** (in the menu) and **Back up all scores** (in Open) make a text file that holds the scores with every correction. Open it in the app like any other score.
-- **Checking**: the printed line and the line that was read share one scale, and each read note stands under its printed note (`follow` in `engrave.js`). Raise `READER` in `app.js` when the reader gets better, so that booklets offer to be read again.
-- **Speed**: PDFs are taken apart in a background worker (`pdfjs()` in `app.js`, with a way round for browsers that refuse it), each page only once, and the signs on a page are found once for all its parts. Phones with four cores read two photographs at a time.
-- **Without internet**: after one visit with a connection, the website works offline. `sw.js` lists the files it keeps, so add any new file of the app there. When `index.html` and `app.js` change together, give `data-v` in the page and `PAGE` in `app.js` the same new value, so that a half-finished update mends itself.
+- **Send this score to another player** (in the menu) and **Back up all my music** (in the menu of My music) make a text file that holds the songs, booklets and pocket booklets with every correction. Open it in the app like any other score.
+- **Checking**: the printed line and the line that was read share one scale, and each read note stands under its printed note (`follow` in `engrave.js`). On photos and scans, notes that were hard to read carry a ring until someone has looked at them. Raise `READER` in `js/booklets.js` when the reader gets better, so that booklets offer to be read again.
+- **Speed**: PDFs are taken apart in a background worker (`pdfjs()` in `js/start.js`, with a way round for browsers that refuse it), each page only once, and the signs on a page are found once for all its parts. Phones with four cores read two photographs at a time.
+- **Without internet**: after one visit with a connection, the website works offline. `sw.js` lists the files it keeps, so add any new file of the app there. When `index.html` and `js/` change together, give `data-v` in the page and `PAGE` in `js/start.js` the same new value, so that a half-finished update mends itself.
 - Repeats, jumps, tempo marks and pauses found in any part apply to all parts.
 - Full scores written at concert pitch are recognised by comparing the key signatures of the parts.
 - Percussion staves are left out.

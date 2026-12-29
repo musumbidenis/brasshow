@@ -1,0 +1,34 @@
+# Push to `next`: every test runs, and only when all pass does `main` move forward, which puts the app live.
+name: Test and release
+on:
+  push:
+    branches: [next]
+concurrency: release
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: app, fetch-depth: 0 }
+      - uses: actions/checkout@v4
+        with: { ref: checks, path: checks }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Tools
+        run: |
+          cd checks && npm ci
+          pip install opencv-python-headless numpy playwright
+          playwright install --with-deps chromium
+      - name: Every file is sound
+        run: cd app && for f in *.js js/*.js functions/api/*.js; do node --check "$f"; done
+      - name: The app, used as a player would
+        run: cd checks && python3 smoke.py ../app && python3 walk.py ../app
+      - name: Reading music
+        run: cd checks && node run.js ../app
+      - name: Put it live
+        run: cd app && git push origin HEAD:main
