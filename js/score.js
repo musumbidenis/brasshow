@@ -22,6 +22,7 @@ function setMode() {
   const q = $('horn').querySelector('.scale');
   if (q) q.setAttribute('viewBox', page() ? '104 0 172 46' : '0 0 424 46');
   $('near').hidden = !band() || tab === 'my';
+  if (isFull() && $('near').hidden) endFull();
   $('stage').title = focus ? 'Show the whole page' : 'Show the instrument larger';
 }
 /* keep the line being played in sight, the way the reader likes it */
@@ -230,6 +231,32 @@ $('nearA').onchange = $('nearB').onchange = () => {
   fillNear();
   redraw();
 };
+/* the whole screen for the score of the band: only Play and the way back stay. Where a phone cannot hide its own bars, the app's still go */
+const isFull = () => document.body.classList.contains('full');
+function endFull() {
+  if (!isFull()) return;
+  document.body.classList.remove('full');
+  dropBack('full');
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+$('fullBtn').onclick = () => {
+  document.body.classList.add('full');
+  redraw();
+  $('fullX').focus({ preventScroll: true });
+  const plain = () => catchBack('full', () => $('fullX').click()),
+    ask = document.fullscreenEnabled && document.documentElement.requestFullscreen;
+  if (ask) document.documentElement.requestFullscreen().catch(plain);
+  else plain();
+};
+$('fullX').onclick = () => {
+  if (!isFull()) return;
+  endFull();
+  redraw();
+  $('fullBtn').focus({ preventScroll: true });
+};
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && isFull()) $('fullX').click();
+});
 const keepV = () => mem.set('view', JSON.stringify(V));
 $('nearAll').onclick = () => {
   V.allp = V.allp ? 0 : 1;
@@ -299,7 +326,7 @@ function paintFull(force) {
     const ix = seen(),
       full = Math.min(1180, $('sheet').clientWidth - 28 || 340) * 1,
       thin = full < 520,
-      H = innerHeight - (land() ? 120 : tab === 'stage' ? 460 : 220),
+      H = innerHeight - (isFull() ? 24 : land() ? 120 : tab === 'stage' ? 460 : 220),
       n = ix.length,
       s = Math.max(
         3.4,

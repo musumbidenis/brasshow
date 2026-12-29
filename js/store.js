@@ -387,9 +387,10 @@ const place = (() => {
     }
     if (!deep) return;
     const d = [...document.querySelectorAll('dialog[open]')].pop();
-    if (d || view === 'check') {
+    if (d || view === 'check' || isFull()) {
       push();
       if (d) d.close();
+      else if (isFull()) $('fullX').click();
       else show('play');
       return;
     }
@@ -426,6 +427,7 @@ const awake = on => {
 function show(v) {
   if (v === 'check') catchBack('check', () => show('play'));
   else dropBack('check');
+  if (v !== 'play') endFull();
   if (v === 'home') place.out();
   else place.in();
   if (v !== view && $('toast').dataset.tap && !/new version/.test($('toast').textContent))

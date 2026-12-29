@@ -448,6 +448,8 @@ $('big').onclick = () => {
 };
 document.addEventListener('fullscreenchange', () => {
   $('big').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen';
+  /* left with the phone's own Back or Escape */
+  if (!document.fullscreenElement && isFull()) $('fullX').click();
 });
 
 /* ---- setup ---- */
