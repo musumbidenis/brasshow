@@ -303,7 +303,9 @@ function paintFull(force) {
       n = ix.length,
       s = Math.max(
         3.4,
-        ((few() ? 7.4 : Math.max(5.6, Math.min(thin ? 6.6 : 8.4, H / n / 9, full / (thin ? 46 : 80)))) *
+        ((few()
+          ? 7.4
+          : Math.max(thin ? 6.3 : 5.6, Math.min(thin ? 6.6 : 8.4, H / n / 9, full / (thin ? 46 : 80)))) *
           V.zoom) /
           100,
       ),

@@ -135,18 +135,19 @@ const V = Object.assign(
     zoom: 100,
     conc: 0,
     follow: 'top',
-    tiles: 1,
-    allp: 0,
-    v: 3,
+    tiles: 0,
+    allp: 1,
+    v: 4,
   },
   (() => {
     try {
       const o = JSON.parse(mem.get('view')) || {};
       if (!o.v) delete o.follow;
-      if (o.v !== 3) {
+      if (o.v !== 4) {
         /* choices that have gone: the defaults do the job */
-        for (const k of ['head', 'tint', 'hl', 'strip', 'title', 'width', 'lag', 'lagAuto']) delete o[k];
-        o.v = 3;
+        for (const k of ['head', 'tint', 'hl', 'strip', 'title', 'width', 'lag', 'lagAuto', 'tiles', 'allp'])
+          delete o[k];
+        o.v = 4;
       }
       return o;
     } catch (e) {
@@ -275,7 +276,6 @@ function refresh(all) {
     if (audioReady) Sound.load(smpOf(tr()));
     $('seg').hidden = $('bandN').hidden = !band();
     $('bandN').textContent = many(rec.tracks.length, 'part');
-    Instrument.mount($('myTab').querySelector('.hn'), set.inst);
     $('myN').textContent = trackName(tr());
     $('instBtn').hidden = band();
     fillNear();

@@ -76,8 +76,8 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 - **My music** is the first screen: every song, booklet and pocket booklet, with search. **Add music** takes a photo or a file.
 - **Practice** (right of the play bar) holds the metronome, count-in, fingerings, note names and size. **More settings** holds speed training, key, layout and the rest.
 - **Wait for me** (in Practice, on trial) listens through the microphone and moves on at the right note, in any octave. The sound never leaves the device.
-- **Your instrument** is the first tab of a piece with several parts. It carries the instrument's name and picture, plays that part alone, and a second tap opens a sheet of instruments to choose from.
-- **Band** plays the parts together, with the score above and the instruments below. **Parts** turns each one on or off and sets its volume; the score follows the choice. On a phone it shows the player's own line and two others, large enough to read; **Show all lines** shows everything.
+- **Your instrument** is the first tab of a piece with several parts. It carries the instrument's name, plays that part alone, and a second tap opens the list of instruments to choose from.
+- **Band** plays the parts together and opens on the whole score. **Parts** turns each one on or off and sets its volume; the score follows the choice. **Fewer lines**, on a phone, keeps the player's own line and two others, larger. The button beside it shows the instruments playing.
 - **Edit title and names** (in the menu, or tap the title) renames the piece and every part, on screen and in saved files.
 - **Save as PDF with fingerings** (in the menu) sets this part, or every part, out afresh on A4: long rests gathered, lines and pages evenly filled, each part on its own page. Where the file was a PDF, the fingerings can go onto its own pages instead.
 - **Save as audio** (in the menu) makes an MP3 of this part or the whole band, or a zip with one MP3 for each part, at any speed, with or without the metronome. The MP3 encoder is lamejs (LGPL, see `lamejs-LICENSE.txt`).

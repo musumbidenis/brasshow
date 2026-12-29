@@ -1,12 +1,9 @@
 /* ---- the band ---- */
-/* one instrument on a card, drawn: used for the players of a band and for the choice of instrument */
-const card = (k, name, on) =>
-    `<button data-i="${k}" aria-pressed="${on}"><span class="hn"></span><b>${esc(name)}</b></button>`,
-  drawCards = (el, inst) =>
-    el.querySelectorAll('[data-i]').forEach(b => Instrument.mount(b.querySelector('.hn'), inst(b.dataset.i)));
+/* one name in a list to choose from: the players of a band, or the instruments */
+const nameRow = (k, name, on) =>
+  `<button data-i="${k}" aria-pressed="${on}">${esc(name)}${on ? ICO('M5 12.500l4.500 4.500L19 7.500') : ''}</button>`;
 function whoPlays() {
-  $('whL').innerHTML = rec.tracks.map((t, i) => card(i, trackName(t), i === rec.cur)).join('');
-  drawCards($('whL'), i => rec.tracks[i].set.inst);
+  $('whL').innerHTML = rec.tracks.map((t, i) => nameRow(i, trackName(t), i === rec.cur)).join('');
   $('whoDlg').showModal();
   $('whoDlg').scrollTop = 0;
 }
@@ -142,7 +139,7 @@ function drawMix() {
         pc = INST[t.set.inst].kind === 'perc',
         off = con && t.song.bars.length !== con.N && !V.repeats;
       return (
-        `<li data-i="${i}"><span class="hn"></span><button data-m="show">${nm}</button>` +
+        `<li data-i="${i}"><button data-m="show">${nm}</button>` +
         (one
           ? pc
             ? ''
@@ -152,9 +149,6 @@ function drawMix() {
       );
     })
     .join('');
-  [...$('mixL').children].forEach((li, i) =>
-    Instrument.mount(li.querySelector('.hn'), rec.tracks[i].set.inst),
-  );
   syncMix();
 }
 function syncMix() {

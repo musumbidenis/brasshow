@@ -178,13 +178,12 @@ $('addP').onclick = () => {
 const BRASS = 'trumpet soprano horn fhorn valve trombone euph ebass tuba'.split(' ');
 $('instBtn').onclick = () => {
   stop();
-  const row = k => card(k, INST[k].name, k === set.inst);
+  const row = k => nameRow(k, INST[k].name, k === set.inst);
   $('inL').innerHTML = BRASS.map(row).join('');
   $('inL2').innerHTML = Object.keys(INST)
     .filter(k => !BRASS.includes(k))
     .map(row)
     .join('');
-  for (const id of ['inL', 'inL2']) drawCards($(id), k => k);
   $('inMore').open = !BRASS.includes(set.inst);
   $('instDlg').showModal();
   $('instDlg').scrollTop = 0;
