@@ -23,7 +23,7 @@ async def main():
                 if await pg.evaluate("title.textContent")==name and not await pg.evaluate("prDlg.open"): return True
             return False
         ok('opens a PDF',await opened(H+'/data/ms_rnd1.pdf','Random 1')); await pg.wait_for_timeout(600); await pg.click('#go'); await pg.wait_for_timeout(5000); ok('plays',await pg.evaluate('BrassApp.tick')>0); await pg.click('#go')
-        await pg.click('#menuBtn'); await pg.click('#sayBtn'); await pg.wait_for_timeout(3500); ok('report has pictures',await pg.locator('#saL li').count()==2); await pg.fill('#saT','x'); await pg.click('#saForm .main'); await pg.wait_for_timeout(1200); ok('report saved',await pg.evaluate("Reports.all().then(L=>L.some(o=>o.kind==='said'&&o.pics.length===2))"))
+        await pg.click('#menuBtn'); await pg.click('#repBtn'); await pg.click('#sayBtn'); await pg.wait_for_timeout(3500); ok('report has pictures',await pg.locator('#saL li').count()==2); await pg.fill('#saT','x'); await pg.click('#saForm .main'); await pg.wait_for_timeout(1200); ok('report saved',await pg.evaluate("Reports.all().then(L=>L.some(o=>o.kind==='said'&&o.pics.length===2))"))
         await pg.click('#menuBtn'); await pg.click('#checkBtn'); await pg.wait_for_timeout(1200); ok('check the notes',await pg.locator('#systems .eng').count()>0)
         ok('opens a full score',await opened(H+'/data/band1.pdf',await pg.evaluate("''") or 'Band Test 1',2) or await pg.evaluate("BrassApp.rec.tracks.length>5")); await b.close()
 asyncio.run(main()); print('OK' if not bad else 'FAILED: '+'; '.join(bad)); sys.exit(1 if bad else 0)

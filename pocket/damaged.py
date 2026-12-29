@@ -8,7 +8,7 @@ async def main():
             u=route.request.url
             if 'pdf.js/3.11.174/' in u: await route.fulfill(path=D+'pdfjs-dist/build/'+u.split('/')[-1].split('?')[0],headers={'access-control-allow-origin':'*','content-type':'text/javascript'})
             elif 'pdf-lib' in u: await route.fulfill(path=D+'pdf-lib/dist/pdf-lib.min.js',headers={'access-control-allow-origin':'*'})
-            elif u.endswith('/app.js'): await route.fulfill(body=open('/home/claude/app/app.js').read().replace('window.BrassApp={','window.BrassApp={makePocket,copyIn,INST,readFile,'),content_type='text/javascript')
+            elif u.endswith('/js/offline.js'): await route.fulfill(body=open('/home/claude/app/js/offline.js').read().replace('window.BrassApp = {','window.BrassApp={makePocket,copyIn,INST,readFile,'),content_type='text/javascript')
             elif u.endswith('/engrave.js'): await route.fulfill(body=open('/home/claude/app/engrave.js').read().replace("const G=(k,x,y,sc)=>out.push(","const G=(k,x,y,sc)=>((window.MISS=window.MISS||{}),GLYPHS[k]||(MISS[k]=1),0)||out.push("),content_type='text/javascript')
             elif 'localhost' in u: await route.continue_()
             else: await route.abort()

@@ -1,0 +1,252 @@
+"""Uses the app from the first screen on, as a player on a phone would.   python3 walk.py <app folder>
+Runs under the site's own security rules and fails on any page error or any request to another site."""
+import asyncio, sys, os, functools, threading, http.server, json, wave, struct, math, tempfile, difflib
+from playwright.async_api import async_playwright
+
+H = os.path.dirname(os.path.abspath(__file__))
+app = os.path.abspath(sys.argv[1])
+T = tempfile.mkdtemp()
+bad = []
+HD = [l.strip().split(': ', 1) for l in open(app + '/_headers').read().split('/vendor/')[0].split('\n') if l.startswith('  ')]
+
+
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def end_headers(self):
+        for k, v in HD:
+            self.send_header(k, v)
+        super().end_headers()
+
+
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=app))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+U = 'http://127.0.0.1:%d/index.html' % srv.server_port
+SITE = U[: -len('index.html')]
+
+
+def ok(what, x, more=''):
+    print('ok  ' if x else 'BAD ', what, more)
+    if not x:
+        bad.append(what)
+
+
+def melody(path, notes, rate=48000):
+    d = []
+    for m, sec in notes:
+        n, f = int(rate * sec), 440 * 2 ** ((m - 69) / 12)
+        for i in range(n):
+            e = min(1, i / 600) * min(1, (n - i) / 2400)
+            d.append(0 if not m else e * .25 * sum(a * math.sin(2 * math.pi * f * k * i / rate) for k, a in ((1, 1), (2, .6), (3, .4))))
+    w = wave.open(path, 'w')
+    w.setnchannels(1), w.setsampwidth(2), w.setframerate(rate)
+    w.writeframes(b''.join(struct.pack('<h', int(x * 32000)) for x in d))
+    w.close()
+
+
+def truth(k):
+    """the notes a test page was drawn from, as written, bar by bar"""
+    t = json.load(open(f'{H}/data/{k}.truth.json'))
+    return [m for b in t['bars'] for m in [x[0] for x in b['n']] if m]
+
+
+async def main():
+    async with async_playwright() as p:
+        async def fresh(w=390, h=780, args=(), mic=False):
+            b = await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required', *args])
+            c = await b.new_context(viewport=dict(width=w, height=h), service_workers='block', accept_downloads=True)
+            pg = await c.new_page()
+            if mic:
+                await c.grant_permissions(['microphone'])
+            pg.on('pageerror', lambda e: ok('page error: ' + str(e)[:200], False))
+            pg.on('console', lambda m: ok('console: ' + m.text[:200], False) if m.type == 'error' and '404' not in m.text else None)
+            pg.on('request', lambda r: None if r.url.startswith((SITE, 'blob:', 'data:')) else ok('asks another site: ' + r.url[:80], False))
+            await pg.goto(U)
+            await pg.wait_for_timeout(900)
+            return b, pg
+
+        def ev(pg, x):
+            return pg.evaluate('async()=>(' + x + ')')
+
+        async def until(pg, x, t=60):
+            for _ in range(t * 10):
+                if await ev(pg, x):
+                    return True
+                await pg.wait_for_timeout(100)
+            return False
+
+        async def close(pg):
+            for _ in range(6):
+                if not await ev(pg, "!!document.querySelector('dialog[open]')"):
+                    break
+                await pg.keyboard.press('Escape')
+                await pg.wait_for_timeout(120)
+
+        async def saved(pg, button):
+            async with pg.expect_download() as d:
+                await pg.click(button)
+            d = await d.value
+            f = T + '/' + d.suggested_filename
+            await d.save_as(f)
+            return f
+
+        async def photo(pg, name):
+            await pg.set_input_files('#file', f'{H}/lines/{name}.jpg')
+            await pg.wait_for_selector('#phDlg[open]')
+            await pg.wait_for_timeout(1200)
+            await pg.click('#phGo')
+            return await until(pg, "view==='play'&&!prDlg.open&&!!rec.files[0].pics", 120)
+
+        # the first screen
+        b, pg = await fresh()
+        ok('starts on My music with the example', await pg.is_visible('#hello') and await pg.locator('#lib li').count() == 1)
+        await pg.click('#openBtn')
+        ok('add: a photo or a file', await pg.is_visible('#drop'))
+        await close(pg)
+
+        # one song
+        await pg.set_input_files('#file', H + '/data/ms_rnd1.pdf')
+        ok('opens a PDF', await until(pg, "view==='play'&&title.textContent==='Random 1'"))
+        await pg.wait_for_timeout(500)
+        await pg.click('#go')
+        await pg.wait_for_timeout(5000)
+        ok('plays', await ev(pg, 'tick') > 0)
+        ok('one fingering is marked', await pg.locator('.fg.on').count() == 1)
+        g = await ev(pg, "(()=>{const f=document.querySelector('.fg.on').getBoundingClientRect(),c=[...document.querySelectorAll('.cur')].find(x=>+x.getAttribute('height')>0).getBoundingClientRect();return [c.bottom,f.top,f.height]})()")
+        ok('the moving line stops above the fingering', g[0] <= g[1] + g[2] * 0.3, str([round(x, 1) for x in g]))
+        await pg.click('#go')
+        await pg.click('#instBtn')
+        await pg.click('[data-i=tuba]')
+        ok('the instrument changes from the song', await ev(pg, 'set.inst') == 'tuba')
+        await pg.click('#instBtn')
+        await pg.click('[data-i=trumpet]')
+        await pg.click('#mixBtn')
+        await pg.click('#metE')
+        await pg.click('#cntE')
+        ok('practice switches', await ev(pg, "metro===true&&V.count==='off'"))
+        await pg.click('#toMore')
+        await pg.click('#mt2')
+        ok('more settings', await pg.is_visible('#big'))
+        await pg.click('#mixX')
+        await pg.click('#printBtn')
+        await pg.click('#save')
+        await pg.wait_for_timeout(800)
+        ok('prints this song', open(await saved(pg, '#pdfDlg .main'), 'rb').read(5) == b'%PDF-')
+        await close(pg)
+        await pg.click('#menuBtn')
+        await pg.click('#repBtn')
+        await pg.click('#sayBtn')
+        await pg.wait_for_timeout(3500)
+        ok('a report has pictures', await pg.locator('#saL li').count() == 2)
+        await pg.fill('#saT', 'x')
+        await pg.click('#saForm .main')
+        await pg.wait_for_timeout(1200)
+        ok('a report is saved', await ev(pg, "Reports.all().then(L=>L.some(o=>o.kind==='said'&&o.pics.length===2))"))
+        await close(pg)
+        await pg.click('#menuBtn')
+        await pg.click('#checkBtn')
+        await pg.wait_for_timeout(1200)
+        ok('check the notes', await pg.locator('#systems .eng').count() > 0)
+        await pg.click('#toPlay')
+
+        # a band
+        await pg.set_input_files('#file', H + '/data/band1.pdf')
+        ok('opens a full score', await until(pg, "view==='play'&&rec.tracks.length>5"))
+        await pg.click('[data-v=band]')
+        await pg.wait_for_timeout(700)
+        ok('on a phone: own part and two more', await ev(pg, 'seen().length===3&&seen().includes(rec.cur)') and await pg.locator('#band .tile').count() == 3)
+        await pg.click('#nearAll')
+        await pg.wait_for_timeout(500)
+        ok('all parts', await ev(pg, 'seen().length===rec.tracks.length'))
+        await pg.click('#tiles')
+        ok('the score alone', not await pg.is_visible('#band'))
+        await pg.go_back()
+        await pg.wait_for_timeout(500)
+        ok('back leads to My music', await pg.is_visible('#home') and await pg.locator('#lib li').count() == 3)
+
+        # photographs
+        # On both pages one line used to be followed a step off or in part (131 of 159 and 122 of 129 notes right).
+        # The photo still has four sharps that are not seen, which costs ten notes
+        for name, k, least in (('photo@Petaluma_rnd3_0', 'rnd3', 148), ('clean@FinaleMaestro_rnd4_0', 'rnd4', 129)):
+            ok('reads ' + name, await photo(pg, name))
+            got = await ev(pg, 'song.bars.flatMap(b=>b.notes.filter(n=>!n.r).map(n=>n.m))')
+            want = truth(k)
+            same = sum(x.size for x in difflib.SequenceMatcher(None, want, got, autojunk=False).get_matching_blocks())
+            ok('no line is followed one step off', same >= least, f'{same} of {len(want)} notes right')
+        await pg.wait_for_timeout(1500)
+        name = await ev(pg, 'title.textContent')
+        ok('the title comes from the page', name == 'Random 4', name)
+        i = await ev(pg, 'rec.id')
+        await pg.reload()
+        await pg.wait_for_timeout(900)
+        await pg.click(f'[data-open="{i}"]')
+        await pg.wait_for_timeout(700)
+        ok('a photographed song is kept', await ev(pg, 'title.textContent') == name and await ev(pg, '!!rec.files[0].pics'))
+        await pg.click('#toHome')
+
+        # a pocket booklet, and a backup that holds it
+        for k in range(8):
+            await pg.set_input_files('#file', f'{H}/data/songs/s{k}.musicxml')
+            await until(pg, "view==='play'")
+            await pg.wait_for_timeout(500)
+            await pg.click('#toHome')
+            await pg.wait_for_timeout(200)
+        await pg.click('#homeMenu')
+        await pg.click('#pkNew')
+        await pg.click('#psL [data-all]')
+        await pg.click('#psGo')
+        await until(pg, "/^Page|Ready|could not/.test(pkN.textContent)&&pkPrev.style.opacity==='1'", 90)
+        ok('a pocket booklet is made', 'could not' not in await pg.inner_text('#pkN'), await pg.inner_text('#pkN'))
+        ok('the pocket booklet saves', open(await saved(pg, '#pkSave'), 'rb').read(5) == b'%PDF-')
+        await close(pg)
+        await pg.wait_for_timeout(500)
+        ok('the booklet is in My music', await pg.locator('#lib [data-kind=pocket]').count() == 1)
+        ok('a reminder to back up', await pg.is_visible('#card'))
+        n = await pg.locator('#lib li').count()
+        await pg.click('#homeMenu')
+        f = await saved(pg, '#backBtn')
+        await pg.wait_for_timeout(500)
+        ok('the reminder goes after the backup', not await pg.is_visible('#card'))
+        await pg.fill('#hq', 'random 1')
+        ok('search', await pg.locator('#lib li').count() == 1)
+        await b.close()
+        b, pg = await fresh()
+        await pg.set_input_files('#file', f)
+        ok('the backup comes back whole', await until(pg, f"document.querySelectorAll('#lib li').length==={n}", 60) and await pg.locator('#lib [data-kind=pocket]').count() == 1)
+        await pg.locator('#lib [data-more]').first.click()
+        await pg.click('#itDel')
+        await pg.click('#itDel')
+        await pg.wait_for_timeout(500)
+        ok('removes one', await pg.locator('#lib li').count() == n - 1)
+        await pg.click('[data-open=demo]')
+        N = await ev(pg, 'TL.ev.filter(e=>!e.cont&&!e.n.r).map(e=>e.m).slice(0,12)')
+        await b.close()
+
+        # Wait for me: the right notes move it on, wrong ones do not
+        for what, seq, moves in (
+            ('Wait for me follows the right notes', [(m, .4) for m in N], True),
+            ('Wait for me stays on wrong notes', [(N[0] + 2, .4)] * 12, False),
+        ):
+            melody(T + '/m.wav', [(0, 1.5)] + seq + [(0, 20)])
+            b, pg = await fresh(args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', f'--use-file-for-fake-audio-capture={T}/m.wav%noloop'], mic=True)
+            await pg.click('[data-open=demo]')
+            await pg.click('#mixBtn')
+            await pg.click('#waitE')
+            await pg.click('#go')
+            await pg.wait_for_timeout(9000)
+            t = await ev(pg, 'tick')
+            ok(what, t > 300 if moves else t == 0, f'at {t}')
+            await b.close()
+
+        for w, h in ((360, 640), (780, 360), (1280, 800)):
+            b, pg = await fresh(w, h)
+            await pg.click('[data-open=demo]')
+            await pg.wait_for_timeout(500)
+            ok(f'nothing sticks out at {w} by {h}', await ev(pg, 'document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight'))
+            await b.close()
+
+
+asyncio.run(main())
+print('OK' if not bad else 'FAILED: ' + '; '.join(bad))
+sys.exit(1 if bad else 0)
