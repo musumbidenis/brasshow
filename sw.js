@@ -13,4 +13,4 @@ self.addEventListener('message',e=>{ if(e.data==='check') e.waitUntil(update());
 self.addEventListener('fetch',e=>{ const q=e.request,u=q.url.split(/[?#]/)[0]; if(q.method!=='GET') return;
   if(q.mode==='navigate'&&isHome(u)){ e.respondWith(caches.open(CORE).then(c=>c.match(url('./'))).then(r=>r||fetch(q))); e.waitUntil(update()); return; }
   if(FILES.some(f=>url(f)===u)){ e.respondWith(caches.open(CORE).then(c=>c.match(u)).then(r=>r||fetch(q))); return; }
-  if(u.startsWith(url('samples/'))||/^https:\/\/(cdnjs\.cloudflare\.com|fonts\.(googleapis|gstatic)\.com)\//.test(u)) e.respondWith(caches.open(KEEP).then(async c=>{ const h=await c.match(q.url); if(h) return h; const r=await fetch(q); if(r.ok||r.type==='opaque') c.put(q.url,r.clone()).catch(()=>{}); return r; })); });
+  if(u.startsWith(url('samples/'))||/^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com)\//.test(u)) e.respondWith(caches.open(KEEP).then(async c=>{ const h=await c.match(q.url); if(h) return h; const r=await fetch(q); if(r.ok||r.type==='opaque') c.put(q.url,r.clone()).catch(()=>{}); return r; })); });

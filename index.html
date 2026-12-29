@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="29f">
+<html lang="en" data-v="29h">
 <head>
 <meta charset="utf-8">
 <title>Brass Play-Along</title>
@@ -261,10 +261,16 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
 
 #toast[data-tap]{cursor:pointer;text-decoration:underline}
 #sheet{touch-action:pan-x pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.mus .lpv{fill:#f5bb3570}.picking #sheet{cursor:col-resize}
+#pkNew{width:100%;margin:4px 0 6px}#psL,#poL,#psL ul{list-style:none;margin:0;padding:0}#psL>li,#poL li{border-top:1px solid var(--line)}
+.gh{display:flex;align-items:center}.gh .ck{width:44px;height:52px;display:grid;place-items:center;flex:none}#psL input{width:22px;height:22px;accent-color:var(--stage);flex:none}.gh button{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;font-weight:600;font-size:17px;min-height:56px;padding:6px 0}.gh button span{overflow-wrap:anywhere}.gh button small{grid-row:2;font-weight:400;font-size:14px;color:var(--soft)}.gh button svg{grid-column:2;grid-row:1/3;transition:transform .15s}.gh button[aria-expanded=true] svg{transform:rotate(180deg)}
+#psL ul{padding:0 0 8px 11px}#psL ul label{display:flex;gap:12px;align-items:center;min-height:44px}#psL ul span{overflow-wrap:anywhere}
+#pkPrev{min-height:300px;display:grid;place-items:center;background:#e3edee;border-radius:10px;padding:10px;margin:8px 0;transition:opacity .15s;touch-action:pan-y}#pkPrev canvas{width:100%;max-width:400px;height:auto;box-shadow:0 2px 10px #0003;background:#fff}#pkI{display:block}#pkLt{margin:4px 0 8px}#pkH{margin:6px 0 14px;padding-left:22px}#pkH li{padding:3px 0}
+#poL li{display:grid;grid-template-columns:48px 1fr 44px 44px;gap:8px;align-items:center;padding:6px 0}#poL input{width:48px;height:44px;text-align:center;border:1.500px solid #6f949b;border-radius:10px;background:#fff;color:var(--ink);font-size:16px}#poL div{min-width:0}#poL span{display:block;overflow-wrap:anywhere;font-weight:600}#poL small{color:var(--soft);font-size:14px}#poL select{height:40px;width:100%;margin-top:4px;border:1.500px solid #8fb0b6;border-radius:10px;background:#fff}#poL .ix{height:44px}#poL .ix:disabled{opacity:.25}
+#pcImg{display:block;max-width:180px;max-height:180px;margin:4px auto 10px}#pcImg[hidden]{display:none}#pcF{position:absolute;opacity:0;width:1px;height:1px}
 </style>
 <dialog id="openDlg"><h2>Open music</h2>
   <div id="drop"><input id="file" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,.txt,application/pdf,text/plain,image/*"><label for="file" class="main">Choose a file</label><input id="cam" type="file" accept="image/*" capture="environment"><label for="cam" class="cam">Take a photo of the music</label><p>PDF, photo or MusicXML: one part, a full score, a choir score, a booklet of many songs, or several parts chosen together, from MuseScore, Sibelius, Finale or similar. Printed music can be scanned or photographed too. Handwritten music can't be read yet.</p><p>Scores sent from this app open here too. They stay on this device.</p></div>
-  <p id="err" role="alert" hidden></p><ul id="lib"></ul>
+  <p id="err" role="alert" hidden></p><button id="pkNew" class="soft">Make a pocket booklet</button><ul id="lib"></ul>
   <p id="credit">Instrument recordings: tonejs-instruments. Woodwind fingerings: Woodwind Fingering Guide. Music symbols: Bravura (SIL OFL). MP3: lamejs (LGPL).</p>
   <div class="end"><button id="backBtn" class="lk" hidden>Back up all scores</button><button data-close>Close</button></div></dialog>
 <dialog id="setupDlg"><h2>Instrument, clef and tempo</h2>
@@ -346,14 +352,34 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
 <dialog id="boDlg" aria-labelledby="boH"><h2 id="boH" tabindex="-1" autofocus>Booklet options</h2>
   <div class="row"><label for="boN">Name</label><input id="boN" type="text" maxlength="80" autocomplete="off"></div>
   <div class="row"><label for="boI">Instrument for every song</label><select id="boI"></select><small id="boIn" role="status"></small></div>
-  <div class="menu"><button id="boPdf">Save as one PDF with fingerings</button><button id="boSend">Send this booklet, or keep a copy</button><button id="boDel">Remove this booklet</button></div>
+  <div class="menu"><button id="boPocket">Make a pocket booklet</button><button id="boPdf">Save as one PDF with fingerings</button><button id="boSend">Send this booklet, or keep a copy</button><button id="boDel">Remove this booklet</button></div>
+  <div class="end"><button data-close class="main">Done</button></div></dialog>
+<dialog id="psDlg" class="tall" aria-labelledby="psH"><h2 id="psH" tabindex="-1" autofocus>Pocket booklet</h2><p>A small A6 booklet with fingerings, to print and carry. Tick the songs you want.</p>
+  <div class="row"><label for="psI">Instrument for every song</label><select id="psI"></select></div>
+  <ul id="psL"></ul>
+  <div class="end wide"><button data-close class="out">Cancel</button><button id="psGo" class="main"></button></div></dialog>
+<dialog id="pkDlg" class="tall" aria-labelledby="pkT"><h2 id="pkT" tabindex="-1" autofocus></h2>
+  <div class="op"><div class="tri" role="radiogroup" aria-label="Kind of booklet"><label><input type="radio" name="pz" value="cards"><span>Cards to cut</span></label><label><input type="radio" name="pz" value="fold"><span>Fold and staple</span></label></div></div>
+  <div id="pkPrev"></div>
+  <div class="stp"><button id="pkB" aria-label="Page before">‹</button><span role="status"><b id="pkN"></b><small id="pkI"></small></span><button id="pkF" aria-label="Next page">›</button></div>
+  <div id="pkLong" class="op" hidden><p id="pkLt"></p><div class="tri" role="radiogroup" aria-label="Long songs"><label><input type="radio" name="pg" value="more"><span id="pkMo"></span></label><label><input type="radio" name="pg" value="small"><span>Smaller notes</span></label></div></div>
+  <div class="menu"><button id="pkO">Order of the songs</button><button id="pkC">Name and cover</button><button id="pkQ">Songs and instrument</button><button id="pkTest" hidden>Save a test sheet</button></div>
+  <div class="row" id="pkProw"><label for="pkP">Paper</label><select id="pkP"><option value="a4">A4, to be cut in four</option><option value="a6">A6, one page at a time</option></select></div>
+  <b>How to print it</b><ol id="pkH"></ol>
+  <div class="end wide"><button data-close>Close</button><button id="pkSend" class="out" hidden>Send</button><button id="pkSave" class="main">Save PDF</button></div></dialog>
+<dialog id="poDlg" class="tall" aria-labelledby="poH"><h2 id="poH" tabindex="-1" autofocus>Order of the songs</h2><p>Type a new number, or use the arrows.</p>
+  <ul id="poL"></ul><div class="end wide"><button id="poS" class="out" hidden>Short songs first</button><button data-close class="main">Done</button></div></dialog>
+<dialog id="pcDlg" aria-labelledby="pcH"><h2 id="pcH" tabindex="-1" autofocus>Name and cover</h2>
+  <div class="row"><label for="pcN">Name of the booklet</label><input id="pcN" type="text" maxlength="80" autocomplete="off"></div>
+  <img id="pcImg" alt="The logo" hidden><div class="pre"><input id="pcF" type="file" accept="image/*"><label for="pcF" id="pcPick"></label><button id="pcDel" hidden>Remove the logo</button></div>
+  <div class="row" id="pcRow"><label for="pcW">Words under the logo</label><input id="pcW" type="text" maxlength="60" autocomplete="off"></div>
   <div class="end"><button data-close class="main">Done</button></div></dialog>
 
 <dialog id="prDlg" aria-labelledby="prT"><h2 id="prT" tabindex="-1" autofocus></h2><p>This can take a minute on a small phone. Keep the app open.</p><progress id="prB" max="1" value="0" aria-label="How far the reading is"></progress><div class="end"><button id="prX">Stop</button></div></dialog>
 <dialog id="phDlg" aria-labelledby="phH"><h2 id="phH" tabindex="-1" autofocus>Photos of music</h2><p>One picture for each page, in order.</p>
   <ul id="phL"></ul>
   <div class="pre"><input id="phCam" type="file" accept="image/*" capture="environment"><label for="phCam">Take another photo</label><input id="phAdd" type="file" accept="image/*" multiple><label for="phAdd">Add pictures</label></div>
-  <div class="row"><label for="phTi">Title</label><input id="phTi" type="text" maxlength="120" autocomplete="off" placeholder="Words on the page are not read"></div>
+  <div class="row"><label for="phTi">Title</label><input id="phTi" type="text" maxlength="120" autocomplete="off" placeholder="Read from the page if you leave this empty"></div>
   <div class="row" id="phIr"><label for="phI">Instrument</label><select id="phI"></select></div>
   <p class="tip">For the best result: flat page, good light, straight above, one page filling the screen.</p>
   <div class="end wide"><button data-close class="out">Cancel</button><button id="phGo" class="main">Read the music</button></div></dialog>
