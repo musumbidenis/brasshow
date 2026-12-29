@@ -64,11 +64,13 @@ function derive(song){ let tie=null; song.bars.forEach(b=>{ const st={},ka=keyAl
     n.a=a; n.m=12*(n.o+1)+SEMI[n.s]+a; tie=n.tie?n:null; } }); return song; }
 
 /* bars whose beats do not add up; pick-up bars and bars split by a repeat are fine */
-/* a last bar may be printed short. It is believed when nothing is missing on the paper: after its last note there is no more
-   room than the same kind of note has elsewhere */
-function shortEnd(song,b){ const N=b.notes, z=N[N.length-1]; if(!z||z.r) return false; if(z.x===undefined||b.x1===undefined) return true; const room=[], S=b.S||8; for(const q of song.bars) if(q!==b) q.notes.forEach((n,j)=>{ if(!n.r&&n.b===z.b&&n.dots===z.dots&&n.x!==undefined){ const x=q.notes[j+1]?q.notes[j+1].x:q.x1; if(x>n.x) room.push((x-n.x)/(q.S||8)); } }); if(room.length<3) return false; room.sort((a,b)=>a-b); return (b.x1-z.x)/S<=room[Math.floor(room.length*.9)]*1.1&&(N[0].x-b.x0)/S<=8; }
+/* a bar at the end of a piece, or at the end of a line, may be printed short. It is believed when nothing is missing on the
+   paper: no note in it has more room after it than the same kind of note has elsewhere */
+function shortEnd(song,b){ const N=b.notes, z=N[N.length-1]; if(!z||z.r||N.some(n=>n.warn)) return false; if(z.x===undefined||b.x1===undefined) return true; const S=b.S||8, after=(q,j)=>((q.notes[j+1]&&q.notes[j+1].x!==undefined?q.notes[j+1].x:q.x1)-q.notes[j].x)/(q.S||8);
+  const lead=song.bars.filter((q,i)=>i&&q!==b&&q.sys===song.bars[i-1].sys&&q.notes[0]&&!q.notes[0].full&&q.notes[0].x!==undefined).map(q=>(q.notes[0].x-q.x0)/(q.S||8)).sort((a,b)=>a-b), i=song.bars.indexOf(b), own=i>0&&song.bars[i-1].sys===b.sys, most=own&&lead.length>2?lead[Math.floor(lead.length*.9)]*1.15:8;
+  return (N[0].x-b.x0)/S<=most&&N.every((z,k)=>{ const room=[]; for(const q of song.bars) if(q!==b) q.notes.forEach((n,j)=>{ if(!n.r===!z.r&&!n.full&&n.b===z.b&&n.dots===z.dots&&n.x!==undefined){ const g=after(q,j); if(g>0) room.push(g); } }); if(room.length<3) return k<N.length-1; room.sort((a,b)=>a-b); return after(b,k)<=Math.max(room[Math.floor(room.length*.9)]*1.1,z.b<=4?6:0); }); }
 function check(song){ const B=song.bars,out=[]; B.forEach((b,i)=>{ b.bad=0; const s=barSum(b),L=barLen(b); if(Math.abs(s-L)<.01) { if(b.notes.some(n=>n.warn)) {b.bad=2;out.push(i);} return; }
-    if(s<L){ if(i===0) return; if(i===B.length-1&&Math.abs(barSum(B[0])+s-L)<.01) return; const nx=B[i+1],pv=B[i-1]; if(nx&&(b.re||nx.rs)&&Math.abs(s+barSum(nx)-L)<.01) return; if(pv&&(pv.re||b.rs)&&Math.abs(s+barSum(pv)-L)<.01) return; if(i===B.length-1&&!b.notes.some(n=>n.warn)&&shortEnd(song,b)) return; if((b.re||i===B.length-1)&&barSum(B[0])<barLen(B[0])&&Math.abs(barSum(B[0])+s-L)<.01) return; }
+    if(s<L){ if(i===0) return; if(i===B.length-1&&Math.abs(barSum(B[0])+s-L)<.01) return; const nx=B[i+1],pv=B[i-1]; if(nx&&(b.re||nx.rs)&&Math.abs(s+barSum(nx)-L)<.01) return; if(pv&&(pv.re||b.rs)&&Math.abs(s+barSum(pv)-L)<.01) return; if((!nx||s<=L/2&&nx.sys!==undefined&&nx.sys!==b.sys)&&shortEnd(song,b)) return; if((b.re||i===B.length-1)&&barSum(B[0])<barLen(B[0])&&Math.abs(barSum(B[0])+s-L)<.01) return; }
     if(s<L&&[B[i-1],B[i+1]].some(q=>q&&barSum(q)<L&&Math.abs(barSum(q)+s-L)<.01)) return;
     b.bad=1; out.push(i); }); return out; }
 const beats=(b)=>{ const u=96/b.time[1], f=x=>{const w=Math.floor(x/u+.001),r=x/u-w;return (w||!r?w:'')+(Math.abs(r-.5)<.02?'½':Math.abs(r-.25)<.02?'¼':Math.abs(r-.75)<.02?'¾':r>.02?'+':'');}; return [f(barSum(b)),b.time[0]]; };

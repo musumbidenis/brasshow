@@ -3,7 +3,7 @@
    Runs in a worker where there is one, so that the screen stays alive. */
 (function(root){
 "use strict";
-if(typeof importScripts==='function'&&!root.SCAN_MODEL) importScripts('symbols.js','scan-model.js');
+if(typeof importScripts==='function'&&!root.SCAN_MODEL) importScripts('symbols.js','scan-model.js','reader.js');
 const PX=8, HALF=10, H=2*HALF*PX;             // the detector looks at 8 dots to a staff space, 10 spaces either side of the middle line
 const M=root.SCAN_MODEL, CL=M.classes, NC=CL.length, C=M.width;
 /* ---------- the detector ---------- */
@@ -101,7 +101,9 @@ function pageFrom(staves,no,size){ const Sm=staves.reduce((a,s)=>a+s.S,0)/(stave
     /* beams: one mark where each beam meets each stem */
     for(const d of K) if(d.c==='beam'&&d.s>.3){ const x=X(d.x),y=Y(d.y); const v=stems.filter(v=>Math.abs(v.x-x)<U*.5&&y>v.y0-U*.6&&y<v.y1+U*.6&&!v.heads.some(q=>Math.abs(q.cy-y)<U*.8)).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0]; if(!v||(v.bm||[]).some(b=>Math.abs(b.y-y)<U*.45)) continue; (v.bm=v.bm||[]).push({y,s:d.s}); }
     /* which stems hang on the same beam: there is ink all the way between them */
-    { const bs=stems.filter(v=>v.bm&&v.bm.length).sort((a,b)=>a.x-b.x), out=v=>v.bm.reduce((a,b)=>Math.abs(b.y-v.tip)<Math.abs(a-v.tip)?b.y:a,v.bm[0].y); let g=i*1000; bs.forEach((v,q)=>{ const u=bs[q-1]; if(u&&v.x-u.x<U*14){ let n=0,k=0; const y0=out(u),y1=out(v); for(let x=u.x+U*.2;x<v.x-U*.1;x+=U/PX){ k++; if(ink(x,y0+(y1-y0)*(x-u.x)/(v.x-u.x))>.35) n++; } if(k&&n/k>.85){ v.g=u.g; return; } } v.g=++g; }); }
+    { const bs=stems.filter(v=>v.bm&&v.bm.length).sort((a,b)=>a.x-b.x), out=v=>v.bm.reduce((a,b)=>Math.abs(b.y-v.tip)<Math.abs(a-v.tip)?b.y:a,v.bm[0].y); let g=i*1000; bs.forEach((v,q)=>{ const u=bs[q-1]; if(u&&v.x-u.x<U*14){ let n=0,k=0; const y0=out(u),y1=out(v); for(let x=u.x+U*.2;x<v.x-U*.1;x+=U/PX){ k++; if(ink(x,y0+(y1-y0)*(x-u.x)/(v.x-u.x))>.35) n++; } if(k&&n/k>.85){ v.g=u.g; return; } } v.g=++g; });
+      /* a beam joins at least two stems. A faint one on a single stem is something else, such as a number printed under the note */
+      for(const v of bs) if(!bs.some(u=>u!==v&&u.g===v.g)) v.bm=v.bm.filter(b=>b.s>=.6); }
     for(const v of stems) for(const b of v.bm||[]) beams.push({x0:v.x-U*.12,x1:v.x+U*.12,y:b.y,th:.5,g:v.g});
     for(const d of K){ const c=d.c; if(d.s<.32||!mine(d.y)&&!/^flag|^curve/.test(c)) continue; const x=X(d.x),y=Y(d.y);
       if(/^head|^tip|^beam|^headSmall|^percClef/.test(c)) continue;
@@ -115,7 +117,7 @@ function pageFrom(staves,no,size){ const Sm=staves.reduce((a,s)=>a+s.S,0)/(stave
       sym.push(S1(d)); }
     /* rest of many bars: a thick bar lying on the middle line, with nothing between the lines around it */
     if(!K.some(d=>d.c==='mrest'&&d.s>.3)){ const at=(c,y)=>{ const r=Math.round((y+HALF)*PX); return s.strip[r*s.n+c]; }, thick=c=>{ let n=0,m=0; for(let y=-.5;y<=.5;y+=1/PX){ n=at(c,y)>.5?n+1:0; m=Math.max(m,n); } return m>=3; }, clear=c=>at(c,-.7)<.45&&at(c,.7)<.45; let run=0,gap=0,air=0; for(let c=0;c<=s.n;c++){ if(c<s.n&&thick(c)){ run+=1+gap; gap=0; if(clear(c)) air++; } else if(run&&c<s.n&&gap<2) gap++; else { if(run>PX*3&&air>run*.75){ const z=c-gap-1,a=z-run+1, x0=st.x0+(a/PX-2)*U,x1=st.x0+(z/PX-2)*U; if(!heads.some(q=>q.x>x0&&q.x<x1)) beams.push({x0,x1,y:mid,th:.6}); } run=gap=air=0; } } }
-    for(const q of heads){ if(!stems.some(v=>v.heads.includes(q))&&q.c==='headHalf'&&q.s<.45) continue; sym.push(q); }
+    for(const q of heads){ if(!stems.some(v=>v.heads.includes(q))&&q.c==='headHalf'&&q.s<.45) continue; /* a number under or over a note can look like a semibreve */ if(q.c==='headWhole'&&q.s<.65&&(q.p<=-2||q.p>=10)&&heads.some(h=>h!==q&&h.c!=='headWhole'&&Math.abs(h.x-q.x)<U*1.3&&h.s>q.s)) continue; sym.push(q); }
     /* ties and slurs: join each beginning to the nearest fitting end */
     const cl=K.filter(d=>d.c==='curveL'&&d.s>.3&&mine(d.y)).sort((a,b)=>a.x-b.x), cr=K.filter(d=>d.c==='curveR'&&d.s>.3&&mine(d.y)).sort((a,b)=>a.x-b.x), pair=(a,b)=>{ const x0=X(a.x),y0=Y(a.y),x1=X(b.x),y1=Y(b.y); curves.push({polys:[[x0,y0,(x0+x1)/2,(y0+y1)/2-U,x1,y1]],b:{x0,x1,y0:Math.min(y0,y1),y1:Math.max(y0,y1)},stroke:true,curved:true}); };
     for(const r of cr){ let b=null,bc=1e9; for(const l of cl){ if(l.used||l.x>r.x-.8) continue; const c=(r.x-l.x)+Math.abs(r.y-l.y)*3; if(c<bc&&Math.abs(r.y-l.y)<Math.max(1.6,(r.x-l.x)*.7)){bc=c;b=l;} } if(b){ b.used=1; pair(b,r); } else { const f=Math.min(...heads.map(q=>q.x)); if(X(r.x)<f+U*2.5) pair({x:r.x-3,y:r.y},r); } }
@@ -127,6 +129,18 @@ function pageFrom(staves,no,size){ const Sm=staves.reduce((a,s)=>a+s.S,0)/(stave
   const r2=v=>Math.round(v*100)/100, tidy=o=>{ if(Array.isArray(o)) return o.map(tidy); if(typeof o==='number') return r2(o); if(o&&typeof o==='object'){ const q={}; for(const k in o) if(!/^(d|held|quiet|img|heads|up|tip|bm|fl|float)$/.test(k)) q[k]=tidy(o[k]); return q; } return o; };
   pg.map={k,x:x00-2*0}; pg.sv=tidy({staves:ST,H:HL,V,rest:[]}); pg.seen=tidy({sym,beams,curves,txt}); pg.sure=seen?1-unsure/seen:0; return pg; }
 
+/* the bars of a page whose notes do not fill them: which staff, and from where to where */
+function oddBars(pg){ const R=root.Reader, out=[]; if(!R||!R.readPage) return out; const rows=Math.max(1,...pg.sv.staves.map((s,i)=>i)), len=n=>n.full?0:96/n.b*(2-Math.pow(.5,n.dots))*(n.t?(n.t===1?2/3:n.t[1]/n.t[0]):1);
+  for(let k=0;k<rows;k++){ let any=false; const r=R.readPage(pg,{clef:null,key:0,time:[4,4],sys:0,open:null},{choose:g=>k<g.s.length?(any=true,k):null}); if(!any) break; const B=r.bars.filter(b=>!b.notes.some(n=>n.full)&&b.notes.length).map(b=>({b,sum:Math.round(b.notes.reduce((t,n)=>t+len(n),0)*100)/100,L:b.time[0]*96/b.time[1]})); const n={}; for(const q of B) n[q.sum]=(n[q.sum]||0)+1; const most=+Object.keys(n).sort((a,b)=>n[b]-n[a])[0]; const fit=B.filter(q=>q.sum===q.L).length, use=n[most]>fit&&n[most]>=3?most:0;
+    for(const q of B){ const L=use||q.L; if(Math.abs(q.sum-L)>.02||q.b.notes.some(n=>n.warn)) out.push({i:pg.sv.staves.findIndex(s=>Math.abs(s.top-q.b.y0)<.1),x0:q.b.x0,x1:q.b.x1,off:Math.abs(q.sum-L)}); } }
+  delete pg.prep; return out.filter(q=>q.i>=0); }
+/* look again at the bars that do not add up, a little larger and a little smaller. A second reading is taken only when it makes the bar right */
+async function again(T,pg,e,w,h,make,rest){ let odd=oddBars(pg); const tried=new Set(), key=q=>q.i+'/'+Math.round(q.x0/U); if(!odd.length||odd.length>40) return pg;
+  for(const k of [1.07,.93,1.13]){ for(const i of [...new Set(odd.map(q=>q.i))]){ const s=T[i], v=Object.assign({},s,{S:s.S*k,zs:s.zs.map(z=>z*k)}), f=flatten(e,w,h,v), back=x=>{ const c=x*PX, a=Math.max(0,Math.min(f.n-2,c|0)), X=f.X[a]+(f.X[a+1]-f.X[a])*(c-a); let lo=0,hi=s.n-1; while(hi-lo>1){ const m=lo+hi>>1; if(s.X[m]<=X) lo=m; else hi=m; } return (lo+(X-s.X[lo])/((s.X[hi]-s.X[lo])||1))/PX; };
+      const D=(await detect(f.o,f.n,.1)).map(d=>[d[0],d[1],back(d[2]),d[3]*k]); if(rest) await rest();
+      for(const q of odd.filter(q=>q.i===i)){ const st=pg.sv.staves[i], a=(q.x0-st.x0)/U+2-.35, z=(q.x1-st.x0)/U+2+.35, inside=d=>d[2]>a&&d[2]<z, was=[s.found,s.faint]; const N=D.filter(inside); s.found=was[0].filter(d=>!inside(d)).concat(N.filter(d=>d[1]>=.3)); s.faint=was[1].filter(d=>!inside(d)).concat(N.filter(d=>d[1]<.3)); const p2=make(), o2=oddBars(p2); if(o2.length<odd.length&&!o2.some(o=>o.i===i&&Math.min(o.x1,q.x1)-Math.max(o.x0,q.x0)>U)){ pg=p2; odd=o2; } else [s.found,s.faint]=was; } if(!odd.length) return pg; } }
+  return pg; }
+
 /* grey dots, 0 dark .. 255 light -> a page for the reader. say(part) reports how far it is, 0..1 */
 async function readPicture(g,w,h,opt={}){ const say=opt.say||(()=>{}), note=[]; let e=even(g,w,h,Math.max(w,h)/110); let a=spacing(e,w,h,true), b=spacing(e,w,h,false), quarter=0; if(b.votes>a.votes*1.25){ quarter=1; ({g,w,h}=turn(g,w,h,1)); e=even(g,w,h,b.S); a=spacing(e,w,h,true); }
   if(!a.S||a.votes<40) return {fail:'none'}; let S=a.S; const big=S>21?20/S:1; if(big<1){ const W2=Math.round(w*big),H2=Math.round(h*big); g=shrink(g,w,h,W2,H2); w=W2; h=H2; S*=big; } say(.08);
@@ -135,7 +149,7 @@ async function readPicture(g,w,h,opt={}){ const say=opt.say||(()=>{}), note=[]; 
   /* upside down? then there are no clefs at the left */
   if(clefs(T)<T.length*.34){ const g2=turn(g,w,h,2).g, e2=even(g2,w,h,S), keep=[g,e,T]; e=e2; const T2=trace(e2,w,h,S); if(T2.length){ await run(T2); if(clefs(T2)>clefs(T)){ T=T2; g=g2; quarter+=2; } else [g,e,T]=keep; } else [g,e,T]=keep; }
   for(let i=0;i+1<T.length;i++) T[i].join=joined(e,w,h,T[i],T[i+1]);
-  const pg=pageFrom(T,opt.no||0,[w,h]); pg.S0=S; pg.picture={g,w,h}; return {page:pg,S,quarter,lean:t,staves:T.length,clefs:clefs(T)}; }
+  const make=()=>pageFrom(T,opt.no||0,[w,h]); let pg=make(); try{ pg=await again(T,pg,e,w,h,make,opt.rest); }catch(x){ if(root.SCAN_LOUD) throw x; } pg.S0=S; pg.picture={g,w,h}; return {page:pg,S,quarter,lean:t,staves:T.length,clefs:clefs(T)}; }
 function shrink(g,w,h,W2,H2){ const o=new Uint8Array(W2*H2),fx=w/W2,fy=h/H2; for(let y=0;y<H2;y++){ const y0=y*fy|0,y1=Math.max(y0+1,Math.min(h,(y+1)*fy|0)); for(let x=0;x<W2;x++){ const x0=x*fx|0,x1=Math.max(x0+1,Math.min(w,(x+1)*fx|0)); let s=0; for(let j=y0;j<y1;j++) for(let i=x0;i<x1;i++) s+=g[j*w+i]; o[y*W2+x]=s/((y1-y0)*(x1-x0)); } } return o; }
 /* a first look, while the pages are being chosen: is this picture good enough? */
 function look(g,w,h){ const f=Math.min(1,2200/Math.max(w,h)); if(f<1){ const W2=Math.round(w*f),H2=Math.round(h*f); g=shrink(g,w,h,W2,H2); w=W2;h=H2; } let light=0; for(let i=0;i<g.length;i+=97) light+=g[i]; light/=g.length/97; const e=even(g,w,h,Math.max(w,h)/110), a=spacing(e,w,h,true),b=spacing(e,w,h,false),q=b.votes>a.votes*1.25?b:a; let mid=0,full=0; for(let i=0;i<e.length;i+=3){ if(e[i]>.7) full++; else if(e[i]>.25) mid++; } return {S:q.S/f,votes:q.votes,sure:q.sure,light,soft:mid/Math.max(1,full)}; }
