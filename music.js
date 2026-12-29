@@ -132,7 +132,7 @@ function order(song){ const B=song.bars,out=[],done=new Set(); let start=0,pass=
 const LEVEL={pppppp:-24,ppppp:-23,pppp:-22,ppp:-20,pp:-16,p:-12,mp:-8.5,mf:-5.5,f:-2.5,ff:0,fff:1.5,ffff:2,fffff:2,ffffff:2,pf:-4}, HIT={sf:5,fz:5,rf:4,rfz:4,sfz:6,sffz:7,sfp:6,sfpp:6,sfzp:6,fp:6};
 const hasDyn=song=>song.bars.some(b=>b.notes.some(n=>n.dyn||n.hp));
 /* which slurs and hairpins are still open when a note starts: used for drawing across lines */
-function spans(song){ let sl=0,hp=''; for(const b of song.bars) for(const n of b.notes){ n.si=sl; if(n.hpe||n.hp||(n.dyn&&hp)) { n.hi=hp; hp=n.hp||''; } else n.hi=hp; n.ho=hp; sl=Math.max(0,sl-(n.se||0))+(n.ss||0); n.so=sl; } return song; }
+function spans(song){ let sl=0,hp=''; /* a slur belongs to the nearest end after it. One whose end was never read stops on its own line instead of running through the rest of the song */ const open=[], lone=new Map(); for(const b of song.bars) for(const n of b.notes){ for(let q=0;q<(n.se||0);q++) open.pop(); for(let q=0;q<(n.ss||0);q++) open.push(n); } for(const n of open) lone.set(n,(lone.get(n)||0)+1); for(const b of song.bars) for(const n of b.notes){ n.si=sl; if(n.hpe||n.hp||(n.dyn&&hp)) { n.hi=hp; hp=n.hp||''; } else n.hi=hp; n.ho=hp; sl=Math.max(0,sl-(n.se||0))+(n.ss||0)-(lone.get(n)||0); n.so=sl; } return song; }
 /* volume, speed and note style along the timeline */
 function express(song,T,on,any){ const E=T.ev,bar=k=>barLen(song.bars[E[k].i]); let cur=on&&(any||hasDyn(song))?LEVEL.mf:0,name=''; const pts=[[0,cur]]; const add=(t,v)=>pts.push([t,v]); let hp=null;
   const step=(t,v)=>{ add(t,cur); cur=v; add(t,v); };

@@ -2,7 +2,7 @@
 {
 "use strict";
 /* While a new version arrives, a saved page can meet newer code. Fetch the matching page, quietly, a few times at most */
-const PAGE='29i'; if(document.documentElement.dataset.v!==PAGE||typeof Reports==='undefined'){ let n=0; try{ n=+sessionStorage.getItem('bpa-again')||0; sessionStorage.setItem('bpa-again',n+1); }catch(e){ n=9; } if(n<4) setTimeout(()=>location.reload(),700+n*1500); throw Error('net'); } try{ sessionStorage.removeItem('bpa-again'); }catch(e){}
+const PAGE='29j'; if(document.documentElement.dataset.v!==PAGE||typeof Reports==='undefined'){ let n=0; try{ n=+sessionStorage.getItem('bpa-again')||0; sessionStorage.setItem('bpa-again',n+1); }catch(e){ n=9; } if(n<4) setTimeout(()=>location.reload(),700+n*1500); throw Error('net'); } try{ sessionStorage.removeItem('bpa-again'); }catch(e){}
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), INST=Music.INST;
 Reader.setTemplates(SYMBOLS);
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', PDFLIB='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
@@ -799,7 +799,7 @@ function setOut(q,inst,long){ const song=q.song, set1=Object.assign({},q.set,{in
   const f=v.bars[0].notes[0]||{}; /* nothing that cannot be drawn reaches the page */ for(const h of D.H) for(const l of h.L) l.ops=l.ops.filter(o=>(o[0]!=='g'||GLYPHS[o[1]])&&o.every(x=>typeof x!=='number'||isFinite(x))&&(o[0]!=='p'||o[1].every(isFinite))); return Object.assign(D,{q,tempo:!song.tempo||song.guess||f.tmp?'':'♩ = '+Math.round(song.tempo)}); }
 
 /* fingerings a little larger than usual, as far as the closest two allow */
-function bolder(D,font){ let k=1.2; for(const h of D.H) for(const l of h.L){ const F=l.ops.filter(o=>o[0]==='f'); for(let i=1;i<F.length;i++){ const a=F[i-1],b=F[i], w=(font.widthOfTextAtSize(String(a[1]).replace(/[^\x20-\x7e]/g,'0'),a[4])+font.widthOfTextAtSize(String(b[1]).replace(/[^\x20-\x7e]/g,'0'),b[4]))/2; if(w) k=Math.min(k,(b[2]-a[2]-1)/w); } } if(k>1) for(const h of D.H) for(const l of h.L) l.ops=l.ops.map(o=>o[0]==='f'?[...o.slice(0,3),o[3]+o[4]*(k-1)*.35,o[4]*k,...o.slice(5)]:o); }
+function bolder(D,font){ const long=o=>font.widthOfTextAtSize(String(o[1]).replace(/[^\x20-\x7e]/g,'0'),o[4]); /* first, two that touch are made smaller */ for(const h of D.H) for(const l of h.L){ const F=l.ops.filter(o=>o[0]==='f'); for(let i=1;i<F.length;i++){ const a=F[i-1],b=F[i],w=(long(a)+long(b))/2, q=w?(b[2]-a[2]-.9)/w:1; if(q<1) for(const o of [a,b]) o[4]*=Math.max(.72,q); } } let k=1.2; for(const h of D.H) for(const l of h.L){ const F=l.ops.filter(o=>o[0]==='f'); for(let i=1;i<F.length;i++){ const a=F[i-1],b=F[i], w=(font.widthOfTextAtSize(String(a[1]).replace(/[^\x20-\x7e]/g,'0'),a[4])+font.widthOfTextAtSize(String(b[1]).replace(/[^\x20-\x7e]/g,'0'),b[4]))/2; if(w) k=Math.min(k,(b[2]-a[2]-1)/w); } } if(k>1) for(const h of D.H) for(const l of h.L) l.ops=l.ops.map(o=>o[0]==='f'?[...o.slice(0,3),o[3]+o[4]*(k-1)*.35,o[4]*k,...o.slice(5)]:o); }
 
 /* ---- the pages ---- */
 async function makePocket(b,step){ await need(PDFLIB); const P=window.PDFLib, col=P.rgb(.72,.1,.08), {out,font,ink,write,wide,paint}=await pen(P,col), grey=P.rgb(.45,.45,.45), white=P.rgb(1,1,1), fold=b.style==='fold'; out.setTitle(b.title);
