@@ -153,7 +153,32 @@ async def main():
         # a band
         await pg.set_input_files('#file', H + '/data/band1.pdf')
         ok('opens a full score', await until(pg, "view==='play'&&rec.tracks.length>5"))
+        # the first tab is the player's own instrument, and only that one sounds
+        await pg.evaluate("()=>{window.OUT={};const f=Sound.mix;Sound.mix=(i,v,...r)=>{OUT[i]=v;return f(i,v,...r)}}")
+        sounding = 'Object.entries(OUT).filter(q=>q[1]!==null).map(q=>+q[0]).join()'
+        await pg.click('#myTab')
+        ok('the choice shows every instrument, drawn', await pg.locator('#whL [data-i] svg').count() >= 13)
+        await pg.click('#whL [data-i="5"]')
+        await pg.wait_for_timeout(300)
+        ok('the tab becomes that instrument', await pg.inner_text('#myN') == await ev(pg, 'trackName(rec.tracks[5])'))
+        await pg.click('#go')
+        await pg.wait_for_timeout(2500)
+        ok('only that instrument sounds', await ev(pg, sounding) == '5', await ev(pg, sounding))
         await pg.click('[data-v=band]')
+        await pg.wait_for_timeout(400)
+        ok('Band: every part sounds, and the tune goes on', await ev(pg, "playing&&Object.values(OUT).every(v=>v!==null)"))
+        await pg.click('#go')
+        await pg.click('#partsBtn')
+        await pg.click('#allOff')
+        for k in (1, 3):
+            await pg.click(f'#mixL li:nth-child({k}) [data-m=on]')
+        await pg.click('#mixX')
+        await pg.wait_for_timeout(300)
+        ok('Band: only the chosen parts sound', await ev(pg, sounding) == '0,2', await ev(pg, sounding))
+        ok('and only they and the player are shown', await ev(pg, 'seen().join()') == '0,2,5')
+        await pg.click('#partsBtn')
+        await pg.click('#allOn')
+        await pg.click('#mixX')
         await pg.wait_for_timeout(700)
         ok('on a phone: own part and two more', await ev(pg, 'seen().length===3&&seen().includes(rec.cur)') and await pg.locator('#band .tile').count() == 3)
         await pg.click('#nearAll')
@@ -241,6 +266,15 @@ async def main():
 
         for w, h in ((360, 640), (780, 360), (1280, 800)):
             b, pg = await fresh(w, h)
+            await pg.set_input_files('#file', H + '/data/band1.pdf')
+            await until(pg, "view==='play'&&rec.tracks.length>5")
+            for t in ('my', 'band'):
+                await ev(pg, f"tab==='{t}'||document.querySelector('[data-v={t}]').click()")
+                await pg.wait_for_timeout(400)
+                wide = await ev(pg, "[...document.querySelectorAll('header *,nav *,#bar *,#band .tile')].filter(e=>e.offsetParent&&e.getBoundingClientRect().right>innerWidth+1).map(e=>e.id||e.className).join()")
+                ok(f'{t} fits at {w} by {h}', not wide and await ev(pg, 'document.documentElement.scrollWidth<=innerWidth'), str(wide))
+            await pg.click('#toHome')
+            await pg.wait_for_timeout(300)
             await pg.click('[data-open=demo]')
             await pg.wait_for_timeout(500)
             ok(f'nothing sticks out at {w} by {h}', await ev(pg, 'document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight'))
