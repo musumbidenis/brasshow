@@ -258,8 +258,11 @@ function readPage(pg,state,opt){ let s_=null;
   /* the bracket of a first or second ending that a number belongs to. A bracket starts at its own hook: the line above can
      run on from the bracket before it */
   function hooks(y){ return V.filter(v=>Math.abs(v.y0-y)<S*.45&&v.y1-v.y0>S*.6&&v.y1-v.y0<S*3.2); }
-  function bracket(t){ if(t.u[0]!=='1'&&t.u[0]!=='2') return null; let best=null;
-    for(const h of sv.H){ if(!(h.y<t.y&&h.y>t.y-S*2.6&&h.x0<=t.x0+S*.4&&h.x1>t.x1&&h.x1-h.x0>S*2)||ST.some(q=>h.y>q.top-S*.5&&h.y<q.bot+S*.5)) continue; const k=hooks(h.y).filter(v=>v.x<=t.x0+S*.4&&v.x>t.x0-S*2).sort((a,b)=>b.x-a.x)[0], x0=k?k.x:h.x0>t.x0-S*2?h.x0:null; if(x0!==null&&(!best||h.y>best.y)) best={y:h.y,x0,x1:h.x1,n:+t.u[0],t}; }
+  /* "2.", "1. 2." or "1.–3.": the times on which an ending is played. A number of two figures is something else, such as a rest of 12 bars */
+  function times(t){ let e=t, str=t.u; const row=txt.filter(q=>q!==t&&q.x0>t.x0&&Math.abs((q.base??q.y)-(t.base??t.y))<S*.7&&/^[\d.,\-–—&+\s]+$/.test(q.u)).sort((a,b)=>a.x0-b.x0); for(const q of row){ if(q.x0-e.x1>S*1.5) break; str+=(q.x0-e.x1>S*.45?' ':'')+q.u; e=q; } if(/\d\d/.test(str.replace(/\s+(?=\d)/g,' '))&&!/[.,\-–—&+\s]/.test(str.trim().slice(1,-1))) return null; const p=str.match(/\d|[\-–—]/g)||[], L=[]; for(let i=0;i<p.length;i++){ if(/\d/.test(p[i])){ const v=+p[i]; if(!v) return null; if(L.length&&v<=L[L.length-1]) break; if(i>1&&/[\-–—]/.test(p[i-1])) for(let q=L[L.length-1]+1;q<v;q++) L.push(q); L.push(v); } } return L.length?L:null; }
+  function bracket(t){ if(!/^[1-9]/.test(t.u)) return null; let best=null;
+    for(const h of sv.H){ if(!(h.y<t.y&&h.y>t.y-S*2.6&&h.x0<=t.x0+S*.4&&h.x1>t.x1&&h.x1-h.x0>S*2)||ST.some(q=>h.y>q.top-S*.5&&h.y<q.bot+S*.5)) continue; const k=hooks(h.y).filter(v=>v.x<=t.x0+S*.4&&v.x>t.x0-S*2).sort((a,b)=>b.x-a.x)[0], x0=k?k.x:h.x0>t.x0-S*2&&/^[12]/.test(t.u)?h.x0:null; if(x0!==null&&(!best||h.y>best.y)) best={y:h.y,x0,x1:h.x1,n:+t.u[0],t}; }
+    if(best){ const L=times(t); if(!L) return null; best.n=L[0]; if(L.length>1) best.vs=L; }
     return best&&!txt.some(q=>q!==t&&/\d/.test(q.u)&&Math.abs(q.y-t.y)<S&&Math.abs(q.x-t.x)<S*1.6)?best:null; }
   function higher(h,st){ return h.y<st.top-S*.8&&h.y>st.top-S*10; }
   function brackets(st){ const L=txt.filter(t=>t.y<st.top-S*.3&&t.y>st.top-S*9&&!ST.some(q=>q!==st&&q.bot>t.y&&q.top<st.top&&q.x1>t.x0&&q.x0<t.x0)).map(bracket).filter(Boolean).sort((a,b)=>a.x0-b.x0);
@@ -283,7 +286,7 @@ function readPage(pg,state,opt){ let s_=null;
     lines.sort((a,b)=>a.x-b.x); const bl=[]; for(const v of lines){ const L=bl[bl.length-1]; if(L&&v.x-L.x1<S*1.1){L.x1=v.x;L.n++;L.thick=L.thick||v.w>S*.3;} else bl.push({x0:v.x,x1:v.x,n:1,thick:v.w>S*.3}); }
     const dots=my.filter(q=>q.c==='dot'), usedDots=new Set();
     for(const L of bl){ const side=(a,b)=>{ const d=dots.filter(q=>q.x>a&&q.x<b&&Math.abs(P(q.cy)-4)<1.6&&Math.abs(P(q.cy)-4)>.5); if(d.some(q=>P(q.cy)>4)&&d.some(q=>P(q.cy)<4)){d.forEach(q=>usedDots.add(q));return true;} return false; };
-      if(L.n>1||L.thick){ L.end=side(L.x0-S*1.3,L.x0); L.start=side(L.x1,L.x1+S*1.3); } }
+      if(L.n>1||L.thick){ const w=S*(pg.seen?1.7:1.3); L.end=side(L.x0-w,L.x0); L.start=side(L.x1,L.x1+w); } }
     const clefs=my.filter(q=>/Clef/.test(q.c)&&q.p>-1&&q.p<9);
     const rests=my.filter(q=>/^rest/.test(q.c)&&P(q.cy)>-1&&P(q.cy)<9);
     const accs=my.filter(q=>/^(sharp|flat|natural|dsharp|dflat)$/.test(q.c)).map(q=>Object.assign(q,{p:Math.round(q.p)}));
@@ -360,10 +363,10 @@ function readPage(pg,state,opt){ let s_=null;
     // first / second endings. In a full score they are printed above the top part only, and count for all
     const NL=bars.slice(lineStart); let br=brackets(s); for(let k=group.indexOf(s)-1;k>=0&&!br.length;k--) br=brackets(group[k]);
     /* a bracket that ran off the end of the line above goes on here without a number */
-    if(state.volta&&NL.length&&!(br[0]&&br[0].x0<NL[0].x0+(NL[0].x1-NL[0].x0)*.5)){ const n0=NL[0].notes[0], h=sv.H.find(h=>!ST.some(q=>q.S&&h.y>q.top-S*.5&&h.y<q.bot+S*.5)&&(higher(h,s)||higher(h,group[0]||s))&&h.x1-h.x0>S*3&&h.x0<(n0&&n0.x!==undefined?n0.x:NL[0].x1)+S&&h.x1>NL[0].x1-S*2&&!hooks(h.y).some(v=>v.x<h.x0+S*.5)&&(hooks(h.y).length||h.x1>NL[0].x1-S*2)); if(h) br.unshift({y:h.y,x0:h.x0,x1:Math.min(h.x1,br[0]?br[0].x0:1e9),n:state.volta}); }
+    if(state.volta&&NL.length&&!(br[0]&&br[0].x0<NL[0].x0+(NL[0].x1-NL[0].x0)*.5)){ const n0=NL[0].notes[0], h=sv.H.find(h=>!ST.some(q=>q.S&&h.y>q.top-S*.5&&h.y<q.bot+S*.5)&&(higher(h,s)||higher(h,group[0]||s))&&h.x1-h.x0>S*3&&h.x0<(n0&&n0.x!==undefined?n0.x:NL[0].x1)+S&&h.x1>NL[0].x1-S*2&&!hooks(h.y).some(v=>v.x<h.x0+S*.5)&&(hooks(h.y).length||h.x1>NL[0].x1-S*2)); if(h) br.unshift({y:h.y,x0:h.x0,x1:Math.min(h.x1,br[0]?br[0].x0:1e9),n:state.volta,vs:state.vs}); }
     state.volta=0;
-    for(const l of br){ let last=null; for(const b of NL){ const ns=b.notes.filter(n=>n.x!==undefined&&!n.full), ov=Math.min(b.x1,l.x1)-Math.max(b.x0,l.x0), hit=ns.length?ns.filter(n=>n.x>l.x0-S*1.2&&n.x<l.x1+S*.3).length>ns.length/2:ov>(b.x1-b.x0)*.4; if(hit&&ov>S){ b.volta=l.n; last=b; } }
-      if(last&&last===NL[NL.length-1]&&!last.re&&l.x1>last.x1-S*1.2&&!hooks(l.y).some(v=>Math.abs(v.x-l.x1)<S*.6)) state.volta=l.n; }
+    for(const l of br){ let last=null; for(const b of NL){ const ns=b.notes.filter(n=>n.x!==undefined&&!n.full), ov=Math.min(b.x1,l.x1)-Math.max(b.x0,l.x0), hit=ns.length?ns.filter(n=>n.x>l.x0-S*1.2&&n.x<l.x1+S*.3).length>ns.length/2:ov>(b.x1-b.x0)*.4; if(hit&&ov>S){ b.volta=l.n; if(l.vs) b.vs=l.vs; else delete b.vs; last=b; } }
+      if(last&&last===NL[NL.length-1]&&!last.re&&l.x1>last.x1-S*1.2&&!hooks(l.y).some(v=>Math.abs(v.x-l.x1)<S*.6)){ state.volta=l.n; state.vs=l.vs; } }
     const r=v=>Math.round(v*10)/10, lim=s.bot+S*11, obs=[]; const ob=b=>{ if(b.y1>s.bot+S*.3&&b.y0<lim&&b.x1-b.x0<(s.x1-s.x0)*.8) obs.push([r(b.x0),r(b.y0),r(b.x1),r(b.y1)]); };
     pg.glyphs.forEach(g=>{ if(g.b) ob(g.b); else if(g.u.trim()) ob({x0:g.x,x1:g.x1,y0:g.y-g.size*.7,y1:g.y+g.size*.2}); }); pg.shapes.forEach(q=>ob(q.b)); pg.vl.forEach(v=>{ if(v.y1-v.y0<S*9) ob({x0:v.x-.3,x1:v.x+.3,y0:v.y0,y1:v.y1}); }); ledger.forEach(l=>ob({x0:l.x0,x1:l.x1,y0:l.y-.2,y1:l.y+.2}));
     out.sys.push({id:sysId,page:pg.no,x0:s.x0,x1:s.x1,top:s.top,bot:s.bot,S,obs,next:ST.reduce((a,q)=>q.top>s.bot&&q.top<a?q.top:a,1e9),...(pg.limit?{lim:pg.limit}:{})});
