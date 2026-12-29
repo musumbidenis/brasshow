@@ -1,0 +1,8 @@
+/* endings and repeats against the truth:  node evalvolta.js <folder with truth.json> [-v] */
+const fs=require('fs'),path=require('path');global.window=globalThis;const A='/home/claude/app';require(A+'/reader.js');require(A+'/music.js');const p=require('/home/claude/dl/node_modules/pdfjs-dist/legacy/build/pdf.js');Reader.setTemplates(eval(fs.readFileSync(A+'/symbols.js','utf8')+';SYMBOLS'));
+const D=process.argv[2],V=process.argv.includes('-v'),T=JSON.parse(fs.readFileSync(D+'/truth.json')),c={e:[0,0],r:[0,0],o:[0,0],len:0,extra:0};
+const play=B=>Music.order({bars:B}).join();
+(async()=>{for(const n in T){const t=T[n],d=await p.getDocument({data:new Uint8Array(fs.readFileSync(path.join(D,n+'.pdf'))),disableFontFace:true,verbosity:0}).promise,S=await Reader.readPdf(d,p.OPS,{all:true}),bad=[];for(const s of (S.songs||[S]).slice(process.argv.includes('-l')?1:0)){const b=s.bars;if(b.length!==t.length){c.len++;bad.push('bars '+b.length+' for '+t.length);}
+t.forEach((q,i)=>{const g=b[i]||{};if(q[0]||g.volta){c.e[1]++;if((g.volta||0)===q[0])c.e[0]++;else bad.push(`bar ${i+1}: ending ${q[0]} read ${g.volta||0}`);}for(const [k,j] of [['rs',1],['re',2]])if(q[j]||g[k]){c.r[1]++;if(!!g[k]===!!q[j])c.r[0]++;else bad.push(`bar ${i+1}: ${k} ${q[j]} read ${g[k]||0}`);}});
+const o1=play(t.map(q=>({volta:q[0]||undefined,rs:q[1]||undefined,re:q[2]||undefined}))),o2=play(b);c.o[1]++;if(o1===o2)c.o[0]++;else bad.push('order');}if(bad.length&&V)console.log(n,bad.join('; '));d.destroy();}
+console.log(`endings ${c.e.join('/')} | repeats ${c.r.join('/')} | order ${c.o.join('/')} | wrong bar count ${c.len}`);})();

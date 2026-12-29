@@ -1,0 +1,4 @@
+/* bars reported by players, printed again */
+global.window=globalThis;const fs=require('fs');require('/home/claude/app/reader.js');require('/home/claude/app/music.js');const p=require('/home/claude/dl/node_modules/pdfjs-dist/legacy/build/pdf.js');Reader.setTemplates(eval(fs.readFileSync('/home/claude/app/symbols.js','utf8')+';SYMBOLS'));
+const W={pieces:'2.r16816|2.16161616|4444',two:'484.4|4r4848|484.4acc+|4acc+'};
+(async()=>{let n=0;for(const f of process.argv.slice(2)){const k=f.match(/rep_(\w+)\.pdf/)[1],d=await p.getDocument({data:new Uint8Array(fs.readFileSync(f)),disableFontFace:true,verbosity:0}).promise,s=await Reader.readPdf(d,p.OPS,{}),bad=Music.check(s),g=s.bars.map(b=>b.notes.map(n=>(n.r?'r':'')+n.b+'.'.repeat(n.dots||0)+(n.art||'')+(n.dotted?'+':'')).join('')).join('|');if(g===W[k]&&!bad.length)n++;else console.log(k,g,bad);}console.log(' '+n+'/2');})();

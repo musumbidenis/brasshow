@@ -7,5 +7,7 @@ for(const fam of ['ms','ly','Bravura','Petaluma','FinaleMaestro','Gonville']){ c
 { const t=run('evalbooks.js',ls('data/books',/pdf$/)); sum('booklet songs',/songs (\d+)\/(\d+)/g,t); sum('booklet notes',/\| notes (\d+)\/(\d+)/g,t); }
 sum('choir notes',/>>\s+\S+ (\d+)\/(\d+)/g,run('evalchoir.js',ls('data/choir',/pdf$/))); sum('wind notes',/ (\d+)\/(\d+)/g,run('evalwind.js',ls('data/wind',/pdf$/))); sum('band notes',/ (\d+)\/(\d+)/g,run('evalband.js',ls('data',/^band1\.pdf$/)));
 sum('endings',/ (\d)\/(3)/g,run('evalends.js',ls('data',/^endings\.pdf$/)));
+{ const t=run('evalvolta.js',[path.join(here,'data/ends')]); sum('ending bars',/endings (\d+)\/(\d+)/g,t); sum('playing order',/order (\d+)\/(\d+)/g,t); }
+sum('reported bars',/ (\d+)\/(2)$/gm,run('evalrep.js',ls('data',/^rep_.*pdf$/)));
 for(const lv of ['clean','photo']) sum('scan notes, '+lv,/ notes (\d+)\/(\d+)/g,run('evalscan.js',ls('scans',new RegExp('^'+lv))));
 fs.rmSync(tmp,{recursive:true}); const B=path.join(here,'baseline.json'); if(process.argv.includes('--save')){ fs.writeFileSync(B,JSON.stringify(R,null,1)); console.log('saved'); } else { const old=JSON.parse(fs.readFileSync(B)),bad=Object.keys(old).filter(k=>!R[k]||R[k][0]<old[k][0]); console.log(bad.length?'WORSE: '+bad.map(k=>`${k} ${old[k][0]} -> ${R[k]&&R[k][0]}`).join('; '):'ALL GOOD'); process.exitCode=bad.length?1:0; }
