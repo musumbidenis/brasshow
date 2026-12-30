@@ -1,6 +1,6 @@
 """Uses the app from the first screen on, as a player on a phone would.   python3 walk.py <app folder>
 Runs under the site's own security rules and fails on any page error or any request to another site."""
-import asyncio, sys, os, functools, threading, http.server, json, wave, struct, math, tempfile, difflib
+import subprocess, asyncio, sys, os, functools, threading, http.server, json, wave, struct, math, tempfile, difflib
 from playwright.async_api import async_playwright
 
 H = os.path.dirname(os.path.abspath(__file__))
@@ -387,6 +387,120 @@ async def main():
         ok('one fault makes one report', n == [6], n)
         # slurs whose ends are on other lines
         ok('a slur across a whole line can be drawn', await ev(pg, "(()=>{const s=JSON.parse(JSON.stringify(Music.demo()));Music.finger(s,{inst:'trumpet',src:'auto',oct:'auto',read:'auto'});s.bars[3].notes[0].si=2;s.bars[5].notes[0].se=3;s.bars[6].notes[0].ss=2;return s.bars.map((_,i)=>Engrave.line(s,[i],400,8,{})).every(l=>l.ops.length)})()"))
+        await b.close()
+
+        # writing music
+        rules = [subprocess.run(['node', H + '/write/rules.js', str(n), app], capture_output=True, text=True) for n in (1, 2, 3)]
+        ok('the rules for writing hold in thousands of made-up edits', all(r.returncode == 0 for r in rules), ' '.join(r.stdout[-300:] + r.stderr[-300:] for r in rules if r.returncode))
+        b, pg = await fresh()
+        NOTES = "song.bars.map(b=>b.notes.map(n=>(n.r?'r':n.s+n.o+(n.a>0?'#':n.a<0?'b':''))+'/'+(n.full?'F':n.b+(n.dots?'.':'')+(n.t?'t':''))+(n.tie?'~':'')).join(' '))"
+        async def bar(i):
+            return (await ev(pg, NOTES))[i]
+        async def key(*M):
+            for m in M:
+                await pg.click(f'#wKeys [data-n="{m}"]')
+        async def tap(i, j, pos=None):
+            y = 'g.y??(D.top+D.bot)/2' if pos is None else f'D.bot-{pos}*wL.s/2'
+            x = await ev(pg, f"(()=>{{const k=wL.rows.findIndex(r=>r.ix.includes({i})),D=wL.rows[k].D,g=D.at['{i}:{j}'],e=document.querySelectorAll('#wLines .wl')[k],b=(e.scrollIntoView({{block:'nearest'}}),e.firstChild.getBoundingClientRect()),q=b.width/D.w;return [b.left+g.cx*q,b.top+({y})*q]}})()")
+            await pg.mouse.click(*x)
+            await pg.wait_for_timeout(90)
+        await pg.click('#openBtn')
+        await pg.click('#newBtn')
+        await pg.fill('#nwTitle', 'My tune')
+        await pg.select_option('#nwInst', 'trumpet')
+        await pg.select_option('#nwKey', '2')
+        await pg.click('#nwForm .main')
+        await key(66, 67, 69, 71)
+        await tap(1, 0, 2)
+        await tap(1, 1, 4)
+        ok('the piano and the staff both write', await bar(0) == 'F4#/4 G4/4 A4/4 B4/4' and await bar(1) == 'G4/4 B4/4 r/2', [await bar(0), await bar(1)])
+        ok('fingerings come with the notes', await ev(pg, "song.bars[0].notes.map(n=>n.fg).join()") == '2,0,12,2')
+        await tap(0, 1)
+        await pg.click('[data-w="a1"]')
+        ok('a sharp for the chosen note', await bar(0) == 'F4#/4 G4#/4 A4/4 B4/4')
+        q, s = await pg.locator('#wDrag').bounding_box(), await ev(pg, 'wL.s')
+        await pg.mouse.move(q['x'] + 22, q['y'] + 22)
+        await pg.mouse.down()
+        await pg.mouse.move(q['x'] + 22, q['y'] + 22 - s, steps=4)
+        await pg.mouse.up()
+        ok('a note can be pulled up', await bar(0) == 'F4#/4 B4/4 A4/4 B4/4', await bar(0))
+        await pg.wait_for_timeout(120)
+        await pg.click('[data-w=b2]')
+        ok('a longer note says what it covers', await bar(0) == 'F4#/4 B4/2 B4/4' and 'Undo' in await pg.inner_text('#toast'))
+        await pg.click('#wUndo')
+        ok('Undo', await bar(0) == 'F4#/4 B4/4 A4/4 B4/4')
+        await pg.click('#wRedo')
+        ok('Redo', await bar(0) == 'F4#/4 B4/2 B4/4')
+        await tap(1, 2, 5)
+        await pg.click('[data-w=tie]')
+        ok('a tied note over the bar line', await bar(1) == 'G4/4 B4/4 C5#/2~' and await bar(2) == 'C5#/2 r/2', [await bar(1), await bar(2)])
+        await pg.click('#wInfo [data-w=bars]')
+        await tap(0, 0)
+        await tap(1, 0)
+        await pg.click('[data-q=copy]')
+        await tap(3, 0, 4)
+        await pg.click('[data-q=paste]')
+        await pg.click('[data-q=oup]')
+        ok('bars are copied, and moved up an octave', await bar(3) == 'F5#/4 B5/2 B5/4', await bar(3))
+        n = await ev(pg, 'song.bars.length')
+        await pg.click('[data-q=add]')
+        ok('a bar is added', await ev(pg, 'song.bars.length') == n + 1)
+        await pg.click('#wInfo [data-w=bars]')
+        await tap(0, 0)
+        sound = "song.bars.flatMap(b=>b.notes).filter(n=>!n.r&&!n.held).map(n=>n.m).join()"
+        a = await ev(pg, sound)
+        await pg.click('[data-w=more]')
+        await pg.select_option('#wsTime', '3/4')
+        await pg.wait_for_timeout(120)
+        await pg.select_option('#wsKey', '-1')
+        await pg.wait_for_timeout(120)
+        await pg.click('[data-s=art-acc]')
+        await pg.click('#wsDlg .end button')
+        ok('a new time and key lose no note', a == await ev(pg, sound) and await ev(pg, "song.bars.every(b=>b.time.join()==='3,4'&&Math.abs(Music.barSum(b)-72)<.01&&b.key===-1)&&song.bars[0].notes[0].art==='acc'"))
+        await pg.click('#wGo')
+        ok('it plays from the writing place', await until(pg, "playing&&tick>20&&document.querySelectorAll('.wn').length===1", 12))
+        await pg.click('#wGo')
+        for inst, keys in (('trombone', (46, 50, 53)), ('kit', ('bd', 'sn', 'hh'))):
+            await pg.click('#wMore')
+            await pg.click('#wpAdd')
+            await pg.select_option('#waInst', inst)
+            await pg.click('#waForm .main')
+            await pg.wait_for_timeout(200)
+            await key(*keys)
+        ok('more instruments, in their own key and clef', await ev(pg, "rec.tracks.map(t=>t.song.bars[0].clef+t.song.bars[0].key+':'+t.song.bars[0].notes.filter(n=>!n.r).length).join()") == 'G-1:2,F-3:3,P0:3', await ev(pg, "rec.tracks.map(t=>t.song.bars[0].clef+t.song.bars[0].key+':'+t.song.bars[0].notes.filter(n=>!n.r).length).join()"))
+        await pg.click('#wBackBtn')
+        await pg.wait_for_timeout(400)
+        ok('the empty bars at the end go away', await ev(pg, "view==='play'&&rec.tracks.every(t=>t.song.bars.length===rec.tracks[0].song.bars.length)&&!rec.tracks.every(t=>Compose.empty(t.song.bars[t.song.bars.length-1]))"))
+        heard = "rec.tracks.map(t=>t.song.bars.map(b=>b.notes.map(n=>n.r?'r'+Music.noteLen(b,n):(n.snd||n.k)+'/'+Music.len(n)+(n.tie?'~':'')+(n.art||'')).join(' ')).join('|')).join('||')"
+        a = await ev(pg, heard)
+        await pg.click('#menuBtn')
+        f = await saved(pg, '#xmlBtn')
+        await pg.click('#toHome')
+        await pg.wait_for_timeout(500)
+        ok('the new piece is in My music', 'My tune' in await pg.inner_text('#lib'))
+        await pg.set_input_files('#file', f)
+        await until(pg, "view==='play'")
+        ok('the MusicXML file says the same music', a == await ev(pg, heard), f)
+        # changing a score that was opened, and going back
+        await pg.click('#toHome')
+        await pg.set_input_files('#file', H + '/data/ms_rnd1.pdf')
+        await until(pg, "view==='play'&&title.textContent==='Random 1'")
+        a = await ev(pg, NOTES)
+        await pg.click('#menuBtn')
+        await pg.click('#editBtn')
+        await tap(0, 0)
+        await pg.click('#wInfo [data-w=up]')
+        ok('an opened score can be changed', a != await ev(pg, NOTES))
+        await pg.go_back()
+        await pg.wait_for_timeout(400)
+        ok('Back leads out of the editor', await ev(pg, "view==='play'"))
+        await pg.click('#menuBtn')
+        await pg.click('#editBtn')
+        await pg.click('#wMore')
+        await pg.click('#wpOld')
+        await pg.click('#wpOld')
+        await pg.wait_for_timeout(200)
+        ok('and the original comes back', a == await ev(pg, NOTES))
         await b.close()
 
         for w, h in ((360, 640), (780, 360), (1280, 800)):
