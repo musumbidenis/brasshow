@@ -203,7 +203,8 @@ const Reports = (() => {
     add(
       {
         kind: 'error',
-        ref: 'error/' + m + w[1],
+        /* the same fault with another number in its words is still the same fault */
+        ref: 'error/' + m.replace(/-?\d+(\.\d+)?/g, '#') + w[1],
         sig: 'error: ' + m.slice(0, 80),
         detail: { message: m, at: w, where: at },
       },

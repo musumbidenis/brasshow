@@ -246,7 +246,11 @@
     const s = L.reduce((a, x) => (Math.abs(x[0] - midi) < Math.abs(a[0] - midi) ? x : a)),
       rate = 2 ** ((midi - s[0] - s[1] / 100 + (x.cents || 0) / 100) / 12),
       buf = bufs[set + s[0]],
-      real = (buf.duration - 0.5) / rate;
+      real = (buf.duration - 0.5) / rate,
+      /* a long note goes round the held middle of the recording. Each round overlaps the last, but never by more than half of it:
+         the higher a note is above its recording, the sooner each round is over. A struck sound has no held middle and rings out */
+      round = (buf.duration - 1.5) / rate,
+      lap = Math.min(0.4, round / 2);
     const start = (at, off, fade) => {
       const n = ctx.createBufferSource();
       n.buffer = buf;
@@ -254,7 +258,7 @@
       const h = ctx.createGain();
       if (fade) {
         h.gain.setValueAtTime(0, at);
-        h.gain.linearRampToValueAtTime(1, at + 0.3);
+        h.gain.linearRampToValueAtTime(1, at + lap * 0.75);
       }
       n.connect(h);
       h.connect(g);
@@ -264,11 +268,8 @@
       return h;
     };
     start(t, x.leg ? 0.11 : 0.004, false);
-    let at = t + real - 0.4;
-    while (at < t + d) {
-      start(at, 0.9, true);
-      at += (buf.duration - 1.5) / rate - 0.4;
-    }
+    if (round < 0.02) return;
+    for (let at = t + real - lap; at < t + d; at += round - lap) start(at, 0.9, true);
   }
   /* percussion is made here rather than recorded: noise and tuned tones shaped like each instrument */
   let hiss = null;

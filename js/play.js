@@ -144,12 +144,15 @@ function feed() {
         e = ev[p.ptr];
       }
       if (W(e.t) + p.off > lim) break;
-      if (e.m !== null && (!e.cont || p.first) && on) {
-        const d = Math.min(e.cont ? e.head.sd - (e.t - e.head.t) : e.sd, b - e.t);
-        voice(p, smp, e, d, c0 + (W(e.t) + p.off - W0) * k + (band() ? (p.k % 4) * 0.004 : 0), k);
-      }
+      /* move on first: a note that fails is left out, it does not hold up the rest of the band */
+      const first = p.first,
+        at = c0 + (W(e.t) + p.off - W0) * k + (band() ? (p.k % 4) * 0.004 : 0);
       p.first = false;
       p.ptr++;
+      if (e.m !== null && (!e.cont || first) && on) {
+        const d = Math.min(e.cont ? e.head.sd - (e.t - e.head.t) : e.sd, b - e.t);
+        voice(p, smp, e, d, at, k);
+      }
     }
   }
   for (let guard = 0; guard < 400; guard++) {

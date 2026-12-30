@@ -785,6 +785,21 @@
         }
     return stem >= 20 && off <= 4 && head >= 45;
   };
+  /* the hooked end of the bracket that joins the staves of a band: 1 = the end at the top, -1 = the one at the foot.
+     It is thick where it leaves the line and runs out to a point at the right */
+  const hook = m => {
+    const ink = (y0, y1, x0, x1) => {
+        let n = 0;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) n += m[y * 24 + x] ? 1 : 0;
+        return n;
+      },
+      is = (tip, mid, foot) =>
+        ink(...tip, 0, 12) === 0 &&
+        ink(...tip, 16, 24) >= 5 &&
+        ink(...mid, 0, 6) === 0 &&
+        ink(...foot, 0, 8) >= 20;
+    return is([0, 7], [0, 10], [20, 24]) ? 1 : is([17, 24], [14, 24], [0, 4]) ? -1 : 0;
+  };
   const CODE = {};
   [
     [0xe520, 'p m f r s z'],
@@ -1090,6 +1105,23 @@
           if (cp >= 0xe510 && cp <= 0xe51e) {
             octs.push({ x0: g.b.x0, x1: g.b.x1, y: (g.b.y0 + g.b.y1) / 2 });
             continue;
+          }
+          /* the bracket or brace in front of a group of staves is not a sign to play */
+          if (f && f.music && g.polys) {
+            if (cp >= 0xe000 && cp <= 0xe00f) continue;
+            const e = hook(mask(g.polys, g.b)),
+              x = (g.b.x0 + g.b.x1) / 2;
+            if (
+              e &&
+              ST.some(
+                q =>
+                  Math.abs(x - q.x0) < S * 3 &&
+                  (e > 0
+                    ? Math.abs(g.b.y1 - q.top) < S && g.b.y0 < q.top - S * 0.5
+                    : Math.abs(g.b.y0 - q.bot) < S && g.b.y1 > q.bot + S * 0.5),
+              )
+            )
+              continue;
           }
           if (
             f &&
@@ -3082,6 +3114,7 @@
           .length > 0
       );
     } catch (e) {
+      pg.fault = String((e && e.stack) || e).slice(0, 300);
       return false;
     }
   };
@@ -3100,6 +3133,7 @@
       lines: pg.hl.length,
       fonts: Object.values(f).slice(0, 12),
       signs: signsOf(pg),
+      fault: pg.fault,
     };
   };
   /* the signs used most on a page, with their size and height against the staff, so that a report shows what the reader could not place */
