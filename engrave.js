@@ -959,5 +959,5 @@
         .join(''),
     };
   };
-  root.Engrave = { gather, breaks, pack, line, svg, body, grid, heads, front };
+  root.Engrave = { gather, breaks, pack, line, svg, body, grid, glyph, heads, front };
 })(window);

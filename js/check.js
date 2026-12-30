@@ -405,6 +405,67 @@ const LEN = [
 ];
 const KEYS = [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7],
   TIMES = ['2/4', '3/4', '4/4', '5/4', '2/2', '3/8', '6/8', '9/8', '12/8'];
+/* the signs a note or a bar can have, here and where music is written */
+const DYNS = [['', 'No dynamic'], ...'ppp pp p mp mf f ff fff fp sfz'.split(' ').map(d => [d, d])],
+  HAIRS = [
+    ['', 'No hairpin'],
+    ['<', 'Louder from here'],
+    ['>', 'Softer from here'],
+    ['e', 'Ends here'],
+  ],
+  STYLES = [
+    ['stac', 'Staccato'],
+    ['acc', 'Accent'],
+    ['ten', 'Tenuto'],
+    ['marc', 'Marcato'],
+    ['port', 'Portato'],
+  ],
+  SPEEDS = [
+    ['', 'No tempo change'],
+    ['rit', 'rit.'],
+    ['accel', 'accel.'],
+    ['atempo', 'a tempo'],
+  ],
+  JUMPS = [
+    ['', 'No jump sign'],
+    ['segno', 'Segno'],
+    ['tocoda', 'To Coda'],
+    ['coda', 'Coda starts'],
+    ['fine', 'Fine'],
+    ['DC', 'D.C.'],
+    ['DCfine', 'D.C. al Fine'],
+    ['DCcoda', 'D.C. al Coda'],
+    ['DS', 'D.S.'],
+    ['DSfine', 'D.S. al Fine'],
+    ['DScoda', 'D.S. al Coda'],
+  ],
+  ENDINGS = b => {
+    const v = b.volta ? Music.passes(b).join() : '',
+      L = [
+        ['', 'No ending'],
+        ...['1', '2', '3', '4', '5', '6', '1,2', '2,3', '3,4', '1,3', '2,4', '1,2,3', '1,2,3,4'].map(v => [
+          v,
+          'Ending ' + Music.endName({ vs: v.split(',').map(Number) }),
+        ]),
+      ];
+    return L.some(q => q[0] === v) ? L : L.concat([[v, 'Ending ' + Music.endName(b)]]);
+  },
+  jumpOf = b => (b.jump ? b.jump + (b.al || '') : ['segno', 'tocoda', 'coda', 'fine'].find(k => b[k]) || ''),
+  setEnding = (b, v) => {
+    const L = v ? v.split(',').map(Number) : [];
+    delete b.vs;
+    if (L.length) {
+      b.volta = L[0];
+      if (L.length > 1) b.vs = L;
+    } else delete b.volta;
+  },
+  setJump = (b, v) => {
+    for (const k of ['segno', 'tocoda', 'coda', 'fine', 'jump', 'al']) delete b[k];
+    if (/^D/.test(v)) {
+      b.jump = v.slice(0, 2);
+      if (v.length > 2) b.al = v.slice(2);
+    } else if (v) b[v] = 1;
+  };
 function editor() {
   const E = $('ed');
   if (!sel) {
@@ -423,17 +484,7 @@ function editor() {
     `<button data-a="${a}"${on === undefined ? '' : ` aria-pressed="${!!on}"`}${lab ? ` aria-label="${lab}"` : ''}>${t}</button>`;
   const S = (id, lab, L, v) =>
     `<select id="${id}" aria-label="${lab}">${L.map(o => `<option value="${o[0]}"${String(o[0]) === String(v) ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`;
-  const nav = b.jump
-    ? b.jump + (b.al || '')
-    : b.segno
-      ? 'segno'
-      : b.tocoda
-        ? 'tocoda'
-        : b.coda
-          ? 'coda'
-          : b.fine
-            ? 'fine'
-            : '';
+  const nav = jumpOf(b);
   const T = b.time.join('/');
   const kd = INST[set.inst].kind;
   const slid = {};
@@ -460,65 +511,20 @@ function editor() {
           .map(f => B('f' + f, f === '0' ? 'Open' : Music.label(f), n.fg === f))
           .join('')}${n.f && n.f[kd] ? B('fx', 'Automatic') : ''}</div>`
   }
-  <div><span>Marks</span>${S('eDyn', 'Dynamic', [['', 'No dynamic'], ...'ppp pp p mp mf f ff fff fp sfz'.split(' ').map(d => [d, d])], n.dyn || '')}${S(
+  <div><span>Marks</span>${S('eDyn', 'Dynamic', DYNS, n.dyn || '')}${S(
     'eHp',
     'Louder or softer',
-    [
-      ['', 'No hairpin'],
-      ['<', 'Louder from here'],
-      ['>', 'Softer from here'],
-      ['e', 'Ends here'],
-    ],
+    HAIRS,
     n.hp || (n.hpe ? 'e' : ''),
   )}${
-    n.r
-      ? ''
-      : S(
-          'eArt',
-          'Style',
-          [
-            ['', 'No accent'],
-            ['stac', 'Staccato'],
-            ['acc', 'Accent'],
-            ['ten', 'Tenuto'],
-            ['marc', 'Marcato'],
-            ['port', 'Portato'],
-          ],
-          n.art || '',
-        )
-  }${B('ferm', 'Fermata', n.ferm)}${n.r ? '' : B('ss', 'Slur from', n.ss) + B('se', 'Slur to', n.se)}${S('eTmp', 'Tempo change', [['', 'No tempo change'], ['rit', 'rit.'], ['accel', 'accel.'], ['atempo', 'a tempo'], ...(typeof n.tmp === 'number' ? [[n.tmp, '♩ = ' + n.tmp]] : [])], n.tmp || '')}</div>
+    n.r ? '' : S('eArt', 'Style', [['', 'No accent'], ...STYLES], n.art || '')
+  }${B('ferm', 'Fermata', n.ferm)}${n.r ? '' : B('ss', 'Slur from', n.ss) + B('se', 'Slur to', n.se)}${S('eTmp', 'Tempo change', [...SPEEDS, ...(typeof n.tmp === 'number' ? [[n.tmp, '♩ = ' + n.tmp]] : [])], n.tmp || '')}</div>
   <div><span>Bar on</span><select id="eKey" aria-label="Key from this bar">${KEYS.map(k => `<option value="${k}"${k === b.key ? ' selected' : ''}>${k === 0 ? 'No sharps or flats' : Math.abs(k) + (k > 0 ? ' sharp' : ' flat') + (Math.abs(k) > 1 ? 's' : '')}</option>`).join('')}</select><select id="eTime" aria-label="Time from this bar">${(TIMES.includes(T) ? TIMES : [T, ...TIMES]).map(t => `<option${t === T ? ' selected' : ''}>${t}</option>`).join('')}</select>${B('rs', 'Repeat from here', b.rs)}${B('re', 'Repeat back', b.re)}${S(
     'eEnd',
     'Ending',
-    (L => {
-      const v = b.volta ? Music.passes(b).join() : '';
-      return L.some(q => q[0] === v) ? L : L.concat([[v, 'Ending ' + Music.endName(b)]]);
-    })([
-      ['', 'No ending'],
-      ...['1', '2', '3', '4', '5', '6', '1,2', '2,3', '3,4', '1,3', '2,4', '1,2,3', '1,2,3,4'].map(v => [
-        v,
-        'Ending ' + Music.endName({ vs: v.split(',').map(Number) }),
-      ]),
-    ]),
+    ENDINGS(b),
     b.volta ? Music.passes(b).join() : '',
-  )}${S(
-    'eNav',
-    'Jump signs',
-    [
-      ['', 'No jump sign'],
-      ['segno', 'Segno'],
-      ['tocoda', 'To Coda'],
-      ['coda', 'Coda starts'],
-      ['fine', 'Fine'],
-      ['DC', 'D.C.'],
-      ['DCfine', 'D.C. al Fine'],
-      ['DCcoda', 'D.C. al Coda'],
-      ['DS', 'D.S.'],
-      ['DSfine', 'D.S. al Fine'],
-      ['DScoda', 'D.S. al Coda'],
-    ],
-    nav,
-  )}</div>`;
+  )}${S('eNav', 'Jump signs', JUMPS, nav)}</div>`;
   /* each row stays where it was slid to, and the choice in force is always in sight */
   E.querySelectorAll('div').forEach(d => {
     const s = d.querySelector('span'),
@@ -554,21 +560,8 @@ function editor() {
     if (v === 'e') n.hpe = 1;
     else if (v) n.hp = v;
   });
-  put('eEnd', v => {
-    const L = v ? v.split(',').map(Number) : [];
-    delete b.vs;
-    if (L.length) {
-      b.volta = L[0];
-      if (L.length > 1) b.vs = L;
-    } else delete b.volta;
-  });
-  put('eNav', v => {
-    for (const k of ['segno', 'tocoda', 'coda', 'fine', 'jump', 'al']) delete b[k];
-    if (/^D/.test(v)) {
-      b.jump = v.slice(0, 2);
-      if (v.length > 2) b.al = v.slice(2);
-    } else if (v) b[v] = 1;
-  });
+  put('eEnd', v => setEnding(b, v));
+  put('eNav', v => setJump(b, v));
   const span = (f, same) => {
     snap();
     const old = JSON.stringify(same(b));

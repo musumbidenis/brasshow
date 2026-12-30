@@ -679,6 +679,7 @@ const turn = d => {
 $('pgL').onclick = () => turn(-1);
 $('pgR').onclick = () => turn(1);
 function paint(force) {
+  if (view === 'write') return paintWrite();
   if (!song || view !== 'play') return;
   if (!side() && !$('pin').hidden) $('pin').hidden = true;
   const spb = playing ? tick + 0.07 / spt() : tick;

@@ -305,13 +305,14 @@ function refresh(all) {
   if (tick > TL.total) tick = 0;
   if (view === 'play') paint(true);
   else if (view === 'check') drawCheck();
+  else if (view === 'write') drawWrite();
 }
 /* one clock for every part */
 function retime() {
   const S = rec.tracks.map(t => t.song),
     fl = !set.plain;
   PS = S;
-  if (V.repeats) {
+  if (V.repeats && view !== 'write') {
     const q = S.length > 1 ? Music.conduct(S, false, fl).seq : Music.order(S[0]);
     PS = S.map(o =>
       Object.assign({}, o, {
@@ -400,7 +401,7 @@ const place = (() => {
     }
     if (!deep) return;
     const d = [...document.querySelectorAll('dialog[open]')].pop();
-    if (d || view === 'check' || isFull()) {
+    if (d || view === 'check' || view === 'write' || isFull()) {
       push();
       if (d) d.close();
       else if (isFull()) $('fullX').click();
@@ -446,7 +447,8 @@ document.addEventListener('visibilitychange', () => {
   awakeNow();
 });
 function show(v) {
-  if (v === 'check') catchBack('check', () => show('play'));
+  const wrote = view === 'write' && v !== 'write';
+  if (v === 'check' || v === 'write') catchBack('check', () => show('play'));
   else dropBack('check');
   if (v !== 'play') endFull();
   if (v === 'home') place.out();
@@ -459,6 +461,9 @@ function show(v) {
   $('play').hidden = v !== 'play';
   $('check').hidden = v !== 'check';
   document.body.classList.toggle('checking', v === 'check');
+  $('write').hidden = v !== 'write';
+  document.body.classList.toggle('writing', v === 'write');
+  if (wrote) closeWrite();
   if (v === 'check') {
     stop();
     sel = null;
@@ -468,6 +473,10 @@ function show(v) {
     stop();
     if ($('mixDlg').open) $('mixDlg').close();
     library();
+  } else if (v === 'write') {
+    stop();
+    if ($('mixDlg').open) $('mixDlg').close();
+    openWrite();
   } else {
     lay = null;
     paint(true);

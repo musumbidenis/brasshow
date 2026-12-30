@@ -809,6 +809,9 @@
       return Object.assign({}, b, {
         clef: cl,
         key: k,
+        /* how far the player's page is from the notes as kept: in semitones and in steps */
+        vD: D,
+        vst: st,
         notes: b.notes.map(n => {
           if (n.r) return n;
           const mv = (s, o) => {

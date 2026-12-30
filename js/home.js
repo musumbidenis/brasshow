@@ -157,6 +157,8 @@ function menuFor(where) {
   document.querySelectorAll('#menuDlg .ofH').forEach(b => (b.hidden = !home));
   $('voicesBtn').hidden = home || !rec.voices;
   $('shareBtn').hidden = home || rec.id === 'demo';
+  /* a piece written here has no printed page to compare with */
+  $('checkBtn').hidden = home || !!rec.made;
   if (home) {
     $('backBtn').hidden = !shelf.length;
     $('inst2').hidden = !canInstall();

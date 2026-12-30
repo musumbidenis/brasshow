@@ -68,7 +68,7 @@ async function start() {
       if (q >= sh - 0.01 && q - sh < x.L - 0.01) clicks.push({ t: x.t + q - sh, s: q === 0 });
   });
   let lead = 0.12;
-  if (!$('asDlg').open && V.count !== 'off') lead += countIn(Sound.now() + 0.12);
+  if (!$('asDlg').open && view !== 'write' && V.count !== 'off') lead += countIn(Sound.now() + 0.12);
   begin(lead);
 }
 /* one bar of clicks before the music, from time t; returns how long they last */
@@ -295,6 +295,7 @@ function rebuildClicks() {
 function icon() {
   awake(playing || WAIT.on);
   document.body.classList.toggle('playing', playing);
+  if (view === 'write') writeIcon();
   $('go').innerHTML =
     playing || WAIT.on
       ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg>'

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="30j">
+<html lang="en" data-v="30k">
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#ffffff"><title>NoteBook</title>
@@ -17,6 +17,7 @@ button,select,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:10px;padding:0 14px;touch-action:manipulation}
 #sheet:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 button:disabled{opacity:.4;cursor:default}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .main{background:var(--accent);color:#fff;font-weight:700}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -192,6 +193,32 @@ body:not(.land) #band.many .tile{grid-template-columns:minmax(18px,1fr) minmax(0
 #ed span{font-size:14px;color:#c9c3bd;width:62px}
 #ed select{background:#ffffff1c;border:0;border-radius:8px;height:44px;padding:0 8px}#ed option{color:#111}
 </style>
+<section id="write" aria-label="Write music" hidden>
+<style>
+#write{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--paper);color:var(--ink)}.writing>header,.writing>nav{display:none!important}body.writing.land{display:flex}.writing main{border-top:0}
+#wTop{flex:none;display:flex;align-items:center;gap:0;padding:4px 6px 4px 4px;border-bottom:1px solid var(--line)}#wTop .ib{width:46px;height:46px;padding:0;display:grid;place-items:center;flex:none}#wName{flex:1;text-align:left;padding:0 4px;line-height:1.2;overflow:hidden}#wName>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#wTitle{font-weight:700;font-size:17px}#wPart{font-size:14px;color:var(--soft)}#wGo{background:var(--accent);color:#fff;border-radius:50%;width:44px!important;height:44px!important;margin:0 4px}
+#wScroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}#wLines{max-width:1100px;margin:0 auto;padding:6px 14px 40px;cursor:pointer;touch-action:manipulation}.wl{position:relative;padding:12px 0}.wl>svg{display:block;width:100%;height:auto;overflow:visible}.wo{position:absolute;left:0;top:12px;pointer-events:none}
+.wsel{fill:#e0242420}.wcur{fill:#e0242414}.wcl{stroke:var(--accent);stroke-width:2.400}.wbad{fill:#b4530914}.wlit,.wn path{fill:var(--accent)}.wn rect{fill:#e024241c}
+#wDrag{position:absolute;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;touch-action:none;cursor:ns-resize;font-weight:700;display:grid;place-items:center}#wDrag.on{background:var(--accent);color:#fff}
+#wInfo{flex:none;display:flex;align-items:center;gap:6px;min-height:46px;padding:0 8px 0 14px;background:var(--quiet);border-top:1px solid var(--line)}#wHow{flex:1;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#wInfo button{background:var(--paper);min-height:40px;min-width:44px;padding:0 10px;font-weight:600;font-size:15px;display:grid;place-items:center}#wInfo [aria-pressed=true],#wBar [aria-pressed=true]{background:var(--solid);color:#fff}
+#wBar{flex:none;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:6px;background:var(--quiet)}#wBar button{min-height:44px;padding:0;display:grid;place-items:center;background:var(--paper);border-radius:9px;font-size:14px;font-weight:700}
+#wBarTools{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;padding:8px 8px max(10px,env(safe-area-inset-bottom));background:var(--quiet);max-height:44vh;overflow-y:auto}#wBarTools button{background:var(--paper);min-height:46px;padding:4px 6px;font-weight:600;font-size:15px;line-height:1.15}
+#wKeys{flex:none;height:calc(118px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;background:var(--solid);touch-action:pan-x}#wKeys>div{position:relative;height:112px;margin:0 auto}#wKeys button{position:absolute;top:0;min-height:0;padding:0;border-radius:0 0 7px 7px;touch-action:pan-x}.wk{width:43px;height:112px;background:#fff;color:var(--soft);display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px!important}.wk i{font:600 14px Inter,sans-serif}.wk:active{background:var(--soft-red)}.bk{width:30px;height:66px;background:var(--ink);z-index:1}.bk:active{background:var(--accent)}
+#wKeys.pads{height:auto;max-height:150px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;padding:8px 8px max(8px,env(safe-area-inset-bottom))}#wKeys.pads button{position:static;background:#ffffff1f;color:#fff;min-height:46px;border-radius:9px;font-weight:600;font-size:15px}
+@media(min-width:760px){#wBar{grid-template-columns:repeat(16,minmax(0,56px));justify-content:center}#wBarTools{grid-template-columns:repeat(auto-fit,minmax(110px,150px));justify-content:center}}
+.land #wKeys:not(.pads){height:84px}.land #wKeys>div{height:80px}.land .wk{height:80px}.land .bk{height:46px}.land #wTop .ib{height:40px}.land #wGo{height:38px!important;width:38px!important}.land #wInfo{min-height:42px}.land #wBar{padding:4px 6px}.land #wBar button{min-height:40px}.land #wBar svg{height:30px}
+#toast:not([data-tap]){pointer-events:none}.writing #toast{bottom:var(--wb,290px)}
+#wsN label,#wsB label,#nwForm label.r2,#waForm label.r2{display:grid;gap:4px;font-weight:600;margin-bottom:12px}#wsN select,#wsB select,#nwForm select,#waForm select,#nwForm input{height:46px;border:1.500px solid #8a847e;border-radius:10px;padding:0 10px;background:#fff;width:100%;font-weight:400}#wsN,#wsB{border-top:1px solid var(--line);padding-top:14px}#wsN{border:0;padding-top:0}.two2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+#wpL{list-style:none;margin:0 0 6px;padding:0}#wpL li{display:flex;border-top:1px solid var(--line)}#wpL [data-i]{flex:1;text-align:left;font-weight:600;min-height:50px;padding:0 4px;border-radius:0}#wpL .ix{width:auto;min-width:46px;height:auto;font-weight:600;color:var(--red)}
+.wnew{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;border:2px solid var(--line);border-radius:16px;font-weight:700;margin-bottom:14px}
+</style>
+<div id="wTop"><button id="wBackBtn" class="ib" aria-label="Done, back to the song"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="wName" aria-label="Instruments and title"><span id="wTitle"></span><span id="wPart"></span></button><button id="wUndo" class="ib" aria-label="Undo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5L3.500 9.500 8 14M4 9.500h9.500a5.500 5.500 0 0 1 0 11H9"/></svg></button><button id="wRedo" class="ib" aria-label="Redo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 5l4.500 4.500L16 14M20 9.500h-9.500a5.500 5.500 0 0 0 0 11H15"/></svg></button><button id="wGo" aria-label="Play from here"></button><button id="wMore" class="ib" aria-label="Instruments, title and more"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="19" cy="12" r="1.900"/></svg></button></div>
+<div id="wScroll" tabindex="0" role="group" aria-label="The music. Tap the staff to write a note, tap a note to change it"><div id="wLines"></div><button id="wDrag" aria-hidden="true" tabindex="-1" hidden></button></div>
+<div id="wInfo"><span id="wHow"></span><button data-w="down" class="one" aria-label="Lower" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button><button data-w="up" class="one" aria-label="Higher" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button><button data-w="bars" aria-pressed="false">Bars</button></div>
+<div id="wBar" role="toolbar" aria-label="Notes and signs"></div>
+<div id="wBarTools" role="toolbar" aria-label="Tools for the chosen bars" hidden><button data-q="copy">Copy</button><button data-q="paste" id="wPaste" disabled>Paste</button><button data-q="add">Add a bar before</button><button data-q="cut">Remove</button><button data-q="clear">Clear</button><button data-q="up">Step up</button><button data-q="down">Step down</button><button data-q="oup">Octave up</button><button data-q="odown">Octave down</button><button data-q="slur">Slur</button><button data-q="loud">Get louder</button><button data-q="soft">Get softer</button><button data-q="rep">Repeat these bars</button></div>
+<div id="wKeys" role="group" aria-label="Keys"></div>
+</section>
 <section id="check" role="tabpanel" hidden>
   <div id="scroll">
     <div id="sum"><button id="toPlay" class="main">Back to playing</button><button id="undo" hidden>Undo</button><button id="nextBad" hidden>Next to check</button><button id="sayB2">Report</button></div><p id="sumT"></p><p id="sumK" hidden><span class="k1">Printed</span><span class="k2">What the app read</span></p>
@@ -288,9 +315,14 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
 #poL li{display:grid;grid-template-columns:48px 1fr 44px 44px;gap:8px;align-items:center;padding:6px 0}#poL input{width:48px;height:44px;text-align:center;border:1.500px solid #8a847e;border-radius:10px;background:#fff;color:var(--ink);font-size:16px}#poL div{min-width:0}#poL span{display:block;overflow-wrap:anywhere;font-weight:600}#poL small{color:var(--soft);font-size:14px}#poL select{height:40px;width:100%;margin-top:4px;border:1.500px solid #8a847e;border-radius:10px;background:#fff}#poL .ix{height:44px}#poL .ix:disabled{opacity:.25}
 #pcImg{display:block;max-width:180px;max-height:180px;margin:4px auto 10px}#pcImg[hidden]{display:none}#pcF{position:absolute;opacity:0;width:1px;height:1px}
 </style>
+<dialog id="nwDlg" aria-labelledby="nwH"><h2 id="nwH" tabindex="-1" autofocus>New music</h2><form id="nwForm"><label class="r2">Title<input id="nwTitle" type="text" maxlength="120" autocomplete="off" placeholder="New song"></label><label class="r2">Instrument<select id="nwInst"></select></label><label class="r2" id="nwClefRow">Clef<select id="nwClef"><option value="G">Treble clef</option><option value="F">Bass clef</option></select></label><label class="r2" id="nwKeyRow">Key, as the player reads it<select id="nwKey"></select></label><div class="two2"><label class="r2">Time<select id="nwTime"></select></label><label class="r2">Speed (♩ =)<select id="nwBpm"></select></label></div><div class="end"><button type="button" data-close>Cancel</button><button class="main">Start writing</button></div></form></dialog>
+<dialog id="wpDlg" class="low" aria-labelledby="wpH"><h2 id="wpH" tabindex="-1" autofocus>Instruments</h2><ul id="wpL"></ul><div class="menu"><button id="wpAdd">Add an instrument</button><button id="wpName">Change the title and names</button><button id="wpOld" hidden></button></div><div class="end"><button data-close>Close</button></div></dialog>
+<dialog id="waDlg" aria-labelledby="waH"><h2 id="waH" tabindex="-1" autofocus>Add an instrument</h2><form id="waForm"><label class="r2">Instrument<select id="waInst"></select></label><label class="r2" id="waClefRow">Clef<select id="waClef"><option value="G">Treble clef</option><option value="F">Bass clef</option></select></label><div class="end"><button type="button" data-close>Cancel</button><button class="main">Add</button></div></form></dialog>
+<dialog id="wsDlg" class="low" aria-labelledby="wsH"><h2 id="wsH" class="vh" tabindex="-1" autofocus>Signs</h2><div id="wsN"></div><div id="wsB"></div><div class="end"><button data-close class="main">Done</button></div></dialog>
 <dialog id="openDlg" class="low" aria-labelledby="opH"><h2 id="opH" tabindex="-1" autofocus>Add music</h2>
   <p id="err" role="alert" hidden></p>
   <div id="drop"><input id="cam" type="file" accept="image/*" capture="environment"><label for="cam" class="main"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4l1.500-2.500h5L16 8h4v11H4zM12 9.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>Take a photo</label><input id="file" type="file" multiple accept=".pdf,.musicxml,.xml,.mxl,.txt,application/pdf,text/plain,image/*"><label for="file" class="cam"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg>Choose a file</label></div>
+  <button id="newBtn" class="wnew"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>Write new music</button>
   <p>Printed music, PDF or MusicXML. One song, a full score or a whole booklet. A backup or a song sent to you opens here too.</p>
   <div class="end"><button data-close>Cancel</button></div></dialog>
 <dialog id="whoDlg" class="low" aria-labelledby="whH"><h2 id="whH" tabindex="-1" autofocus>Choose your instrument</h2><div id="whL" class="names" role="group" aria-labelledby="whH"></div><button id="whIn" class="lk">Play this part on another instrument</button></dialog>
@@ -331,7 +363,7 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
     <h2>While playing</h2><label>Scrolling<select data-o="follow"><option value="top">Keep near the top</option><option value="need">Only when needed</option><option value="middle">Keep in the middle</option><option value="off">Never scroll</option></select></label>
     <button id="big" class="lk">Full screen</button>
   </div></dialog>
-<dialog id="menuDlg" class="low" aria-labelledby="mnH"><h2 id="mnH" tabindex="-1" autofocus>More</h2><div class="menu"><button id="checkBtn" class="ofS">Check the notes<b id="badM" hidden></b></button><button id="namesBtn" class="ofS">Change the title and names</button><button id="voicesBtn" hidden>Who plays which voice</button><button id="setupBtn" class="ofS">Instrument, clef and tempo</button><button id="addP" class="ofS">Add another part to this song</button><button id="audio" class="ofS">Save as audio (MP3)</button><button id="shareBtn">Send this song to another player</button><button id="pkNew" class="ofH">Make a pocket booklet</button><button id="backBtn" class="ofH">Back up all my music</button><button id="inst2" class="ofH" hidden>Add to the home screen</button><button id="repBtn">Report a problem<span id="repN"></span></button><button id="abBtn" class="ofH">About</button></div><p id="offT" class="ofH" hidden></p><div class="end"><button data-close>Close</button></div></dialog>
+<dialog id="menuDlg" class="low" aria-labelledby="mnH"><h2 id="mnH" tabindex="-1" autofocus>More</h2><div class="menu"><button id="editBtn" class="ofS">Edit the music</button><button id="checkBtn" class="ofS">Check the notes<b id="badM" hidden></b></button><button id="namesBtn" class="ofS">Change the title and names</button><button id="voicesBtn" hidden>Who plays which voice</button><button id="setupBtn" class="ofS">Instrument, clef and tempo</button><button id="addP" class="ofS">Add another part to this song</button><button id="audio" class="ofS">Save as audio (MP3)</button><button id="xmlBtn" class="ofS">Save as MusicXML</button><button id="shareBtn">Send this song to another player</button><button id="pkNew" class="ofH">Make a pocket booklet</button><button id="backBtn" class="ofH">Back up all my music</button><button id="inst2" class="ofH" hidden>Add to the home screen</button><button id="repBtn">Report a problem<span id="repN"></span></button><button id="abBtn" class="ofH">About</button></div><p id="offT" class="ofH" hidden></p><div class="end"><button data-close>Close</button></div></dialog>
 <dialog id="nmDlg"><h2>Title and names</h2><form id="nmForm"><div class="row"><label for="nmTitle">Title</label><input id="nmTitle" type="text" maxlength="120" autocomplete="off"></div>
   <b id="nmB">Parts</b><ul id="nmL"></ul><div class="end wide"><button type="button" data-close>Cancel</button><button class="main">Save</button></div></form></dialog>
 <dialog id="audDlg"><h2>Save as audio</h2><div class="op">
@@ -424,6 +456,7 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
 <script src="reader.js"></script>
 <script src="music.js"></script>
 <script src="engrave.js"></script>
+<script src="compose.js"></script>
 <script src="instruments.js"></script>
 <script src="audio.js"></script>
 <script src="reports.js"></script>
@@ -444,6 +477,8 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
 <script src="js/pocket.js"></script>
 <script src="js/wait.js"></script>
 <script src="js/home.js"></script>
+<script src="js/write.js"></script>
+<script src="js/musicxml.js"></script>
 <script src="js/offline.js"></script>
 </body>
 </html>

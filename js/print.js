@@ -20,6 +20,8 @@ async function makePdf(every, look = 'new', big) {
 /* can the fingerings go onto the player's own printed pages? */
 const hasPages = every =>
   !rec.voices &&
+  /* a score that was changed in the editor no longer matches its paper */
+  !rec.orig &&
   (every ? rec.tracks : [tr()]).every(t => {
     const f = rec.files && rec.files[t.file];
     return f && f.pdf && !f.scanned && t.song.sys.length;

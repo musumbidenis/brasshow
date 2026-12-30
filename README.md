@@ -103,6 +103,10 @@ Brass, French horn, saxophones, clarinets, flute and piccolo have fingerings. Dr
 
 The app is called NoteBook. The logo is the "Beamed pair" (the "oo" is two joined quavers), drawn in `index.html`; `favicon.svg`, `icon-192.png`, `icon-512.png`, `icon-mask.png` and `icon-apple.png` are its icons. All text is set in Inter, kept in `vendor/fonts`. The Besley and Figtree files stay there for one more release, for phones that still hold the page before this one.
 
+## Writing music
+
+`compose.js` holds the rules for notes and bars (every bar keeps its length, a change never alters how other notes sound); it has no screen and is tested with `write/rules.js` on the `checks` branch. `js/write.js` is the editor's screen, `js/musicxml.js` the export. The first change to an opened score keeps the original in `rec.orig`; pieces written in the app have `rec.made`.
+
 ## Colours
 
 Taken from the AIC Voi Brass Band Manager and kept as variables at the top of `index.html`: white bars, near-black text, charcoal for what is selected and behind the instrument, brass red (`#E02424`) for actions and the note being played, warm greys for the rest. Gold is only for the brass itself and its pressed valves.
