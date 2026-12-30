@@ -1,4 +1,4 @@
-# Working through Play-Along problem reports
+# Working through NoteBook problem reports
 
 This branch holds the tests and the training tools. The app itself is on `main`, and every push to `main` goes live on https://brasshow.pages.dev within a minute. Push app changes to `next`: GitHub runs all the tests there and moves `main` forward only when they pass.
 

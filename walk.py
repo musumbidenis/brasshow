@@ -329,6 +329,49 @@ async def main():
         ok('it opens by itself for someone who waits', await until(pg, "view==='play'&&title.textContent==='Random 3'", 60) and await pg.is_hidden('#prDlg'))
         await b.close()
 
+        # the music goes along to the new address
+        two = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=app))
+        threading.Thread(target=two.serve_forever, daemon=True).start()
+        N = 'http://127.0.0.1:%d' % two.server_port
+        b = await p.chromium.launch()
+        c = await b.new_context(viewport=dict(width=390, height=780), service_workers='block')
+        await c.add_init_script(f"window.MOVE_TEST={{from:'{SITE[:-1]}',to:'{N}'}}")
+        pg = await c.new_page()
+        pg.on('pageerror', lambda e: ok('page error: ' + str(e)[:200], False))
+        await pg.goto(U)
+        await pg.wait_for_timeout(900)
+        ok('the old address tells of the new one', 'new address' in await pg.inner_text('#card') and await pg.inner_text('#card .main') == 'Open it there')
+        for f in ('ms_rnd1', 'ms_rnd3'):
+            await pg.set_input_files('#file', f'{H}/data/{f}.pdf')
+            await until(pg, "view==='play'&&rec.id!=='demo'")
+            await pg.wait_for_timeout(700)
+            await pg.click('#toHome')
+            await pg.wait_for_timeout(300)
+        async with c.expect_page() as q:
+            await pg.click('#card .main')
+        q = await q.value
+        q.on('pageerror', lambda e: ok('page error: ' + str(e)[:200], False))
+        await q.wait_for_load_state()
+        ok('songs move to the new address', await until(q, "document.querySelectorAll('#lib [data-kind=song]').length===2", 20) and q.url == N + '/' and not await q.is_visible('#card'), q.url)
+        ok('and stay at the old one', await until(pg, "mem.get('moved')==='1'", 5) and await pg.locator('#lib [data-kind=song]').count() == 2)
+        await q.click('#lib [data-kind=song]')
+        ok('a moved song opens', await until(q, "view==='play'&&song.bars.length>5", 5))
+        await b.close()
+
+        # a file made before the app was called NoteBook
+        b, pg = await fresh()
+        await pg.set_input_files('#file', H + '/data/ms_rnd1.pdf')
+        await until(pg, "view==='play'&&rec.id!=='demo'")
+        await pg.click('#menuBtn')
+        f = await saved(pg, '#shareBtn')
+        t = open(f).read()
+        ok('a sent song carries the new name', t.startswith('NoteBook score\nTo use this file, go to https://notebook26.pages.dev,') and f.endswith('Random 1 - NoteBook.txt'), t[:90])
+        open(T + '/old.txt', 'w').write(t.replace('NoteBook score', 'Brass Play-Along score', 1))
+        await pg.set_input_files('#file', T + '/old.txt')
+        ok('files from before the new name still open', await until(pg, "document.getElementById('toast').textContent.includes('is ready, with its corrections')", 10))
+        ok('the letters are kept with the app', await ev(pg, "(await document.fonts.load('700 16px Inter')).length>0"))
+        await b.close()
+
         for w, h in ((360, 640), (780, 360), (1280, 800)):
             b, pg = await fresh(w, h)
             await pg.set_input_files('#file', H + '/data/band1.pdf')
