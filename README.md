@@ -39,7 +39,7 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 | `js/home.js` | My music, the menus, the instrument and print sheets, the backup reminder |
 | `js/files.js`, `js/scanning.js`, `js/photos.js` | Opening PDFs, MusicXML, scans and photos; sending and backing up |
 | `js/score.js`, `js/play.js`, `js/wait.js` | The music on screen, playing it, and Wait for me |
-| `js/band.js`, `js/choir.js` | Several parts, the Practice sheet, choir voices |
+| `js/band.js`, `js/choir.js` | Several parts, the Settings sheet, choir voices |
 | `js/check.js`, `js/problems.js` | Checking and correcting notes, problem reports |
 | `js/booklets.js`, `js/pocket.js` | Song booklets, pocket booklets |
 | `js/print.js`, `js/audiofile.js` | Saving as PDF and as MP3 |
@@ -74,8 +74,8 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 - **Photos and scans**: `scan.js` evens out the light, straightens the page, traces every staff and lays it flat. A small detector (`scan-model.js`, 110 KB) then finds the signs, and `reader.js` turns them into notes as it does for a PDF. It all runs on the phone, in a worker. The detector was trained on LilyPond pages redrawn in seven music fonts and spoiled like real prints, scans and photographs.
 - **Problem reports** (in the menu): bars that do not add up, corrections, unknown signs, files that fail and app errors are noted on the device (`reports.js`). Nothing is sent until the player taps Send. `functions/api/report.js` puts sent reports into a private D1 database (binding `REPORTS`). `node tests/reports.js cases.json` replays corrected bars as tests; keep those files out of this repository. Reports carry pictures of the app and of the printed music. The branch `checks` holds all the reading tests, the training tools and `HOWTO.md`, the guide for working through reports.
 - **My music** is the first screen: every song, booklet and pocket booklet, with search. **Add music** takes a photo or a file.
-- **Practice** (right of the play bar) holds the metronome, count-in, fingerings, note names and size. **More settings** holds speed training, key, layout and the rest.
-- **Wait for me** (in Practice, on trial) listens through the microphone and moves on at the right note, in any octave. The sound never leaves the device.
+- **Settings** (right of the play bar) holds the metronome, count-in, fingerings, note names and size. **More settings** holds how the music looks. The key is in the menu, under the instrument, clef and tempo.
+- **Wait for me** (in Settings, on trial) listens through the microphone and moves on at the right note, in any octave. The sound never leaves the device.
 - **Your instrument** is the first tab of a piece with several parts. It carries the instrument's name, plays that part alone, and a second tap opens the list of instruments to choose from.
 - **Band** plays the parts together and opens on the whole score. **Parts** turns each one on or off and sets its volume; the score follows the choice. **Fewer lines**, on a phone, keeps the player's own line and two others, larger. The button beside it shows the instruments playing. **Full screen** leaves only the score, Play and the way back.
 - **Edit title and names** (in the menu, or tap the title) renames the piece and every part, on screen and in saved files.
@@ -99,6 +99,10 @@ A score for voices (two staves or four, with or without piano) opens "Who plays 
 
 Brass, French horn, saxophones, clarinets, flute and piccolo have fingerings. Drum kit, side drum, bass drum and cymbals light up as they are struck. Timpani, glockenspiel and other instruments play with note names only. Woodwind fingerings follow the basic charts of the Woodwind Fingering Guide (wfg.woodwind.org). Drum sounds are made in the browser.
 
+## Colours
+
+Taken from the AIC Voi Brass Band Manager and kept as variables at the top of `index.html`: white bars, near-black text, charcoal for what is selected and behind the instrument, brass red (`#E02424`) for actions and the note being played, warm greys for the rest. Gold is only for the brass itself and its pressed valves.
+
 ## Player bar and panels
 
-Practice holds the metronome, count-in, speed training, layout, key and concert pitch. Parts, on the Band tab, holds each instrument: on or off, volume, sound, name, and whether it shows in the score. Choices about the screen are kept on the device; key, sounds and volumes are kept with each piece.
+Settings holds the metronome, the count-in and how the music looks. Parts, on the Band tab, holds each instrument: on or off, volume, sound, name, and whether it shows in the score. Choices about the screen are kept on the device; key, sounds and volumes are kept with each piece.

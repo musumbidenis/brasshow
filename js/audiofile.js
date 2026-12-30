@@ -57,7 +57,7 @@ async function audioFile(P, ix, { pct, click, count, step = 2 }, say) {
       });
   if (click)
     for (const c of P.clicks)
-      if (c.t >= a - 0.02 && c.t < b - 0.01 && (c.s || V.beat === 'all')) {
+      if (c.t >= a - 0.02 && c.t < b - 0.01) {
         const at = lead + (W(c.t) - W(a)) * k;
         N.push({ at, f: o => Sound.click(at - o, c.s) });
       }

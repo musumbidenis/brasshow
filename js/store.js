@@ -119,11 +119,7 @@ const forget = () => {
 /* how the player looks and behaves; kept on this device */
 const V = Object.assign(
   {
-    mas: 100,
-    mvol: 100,
-    beat: 'all',
     count: mem.get('count') === '0' ? 'off' : 'start',
-    cbars: 1,
     fing: 1,
     names: 0,
     color: 0,
@@ -137,17 +133,35 @@ const V = Object.assign(
     follow: 'top',
     tiles: 0,
     allp: 1,
-    v: 4,
+    v: 5,
   },
   (() => {
     try {
       const o = JSON.parse(mem.get('view')) || {};
       if (!o.v) delete o.follow;
-      if (o.v !== 4) {
+      if (o.v !== 5) {
         /* choices that have gone: the defaults do the job */
-        for (const k of ['head', 'tint', 'hl', 'strip', 'title', 'width', 'lag', 'lagAuto', 'tiles', 'allp'])
+        for (const k of [
+          'head',
+          'tint',
+          'hl',
+          'strip',
+          'title',
+          'width',
+          'lag',
+          'lagAuto',
+          'mas',
+          'mvol',
+          'beat',
+          'cbars',
+        ])
           delete o[k];
-        o.v = 4;
+        if (!(o.v >= 4)) {
+          delete o.tiles;
+          delete o.allp;
+        }
+        if (o.count === 'loop') o.count = 'start';
+        o.v = 5;
       }
       return o;
     } catch (e) {
@@ -156,7 +170,7 @@ const V = Object.assign(
   })(),
 );
 const LOOK = () => ({ nofing: !V.fing, names: V.names, color: V.color, num: V.num === 'off' ? '' : V.num }),
-  smpOf = t => (t.smp && INST[t.set.inst].kind !== 'perc' ? t.smp : INST[t.set.inst].smp);
+  smpOf = t => (t.smp && band() && INST[t.set.inst].kind !== 'perc' ? t.smp : INST[t.set.inst].smp);
 let PS = [];
 const play = () => PS[rec.cur] || song;
 /* a saved score is a set of parts (tracks) read from one or more files. Older saves held a single part */
@@ -221,7 +235,6 @@ function use(r, go) {
     t.set.conc = V.conc;
     if (t.song !== song) Music.finger(t.song, t.set);
   });
-  TR.on = false;
   if (!band()) tab = 'my';
   refresh(true);
   loop.b = Math.min(3, clockBars().length - 1);
@@ -264,6 +277,7 @@ function refresh(all) {
   const nC = toCheck().length;
   $('badN').hidden = $('badM').hidden = !nC;
   $('badN').textContent = $('badM').textContent = nC;
+  $('menuBtn').setAttribute('aria-label', nC ? `More, ${nC} to check` : 'More');
   if (all) {
     horn = Instrument.mount($('horn'), set.inst);
     $('title').textContent = rec.tracks[0].song.title || 'Untitled';
@@ -274,8 +288,7 @@ function refresh(all) {
     $('loopA').value = loop.a;
     $('loopB').value = loop.b;
     if (audioReady) Sound.load(smpOf(tr()));
-    $('seg').hidden = $('bandN').hidden = !band();
-    $('bandN').textContent = many(rec.tracks.length, 'part');
+    $('seg').hidden = !band();
     $('myN').textContent = trackName(tr());
     $('instBtn').hidden = band();
     fillNear();
@@ -336,8 +349,7 @@ const sub = () => {
 };
 $('sysBtn').onclick = () => $('setupBtn').click();
 const tempoText = () => {
-  $('pct').innerHTML =
-    `${set.pct}%${TR.on ? '<sup>↗</sup>' : ''}<small>${Math.round((base() * set.pct) / 100)} bpm</small>`;
+  $('pct').innerHTML = `${set.pct}%<small>${Math.round((base() * set.pct) / 100)} bpm</small>`;
 };
 /* the phone's back button closes what is open instead of leaving the app */
 const backs = {};

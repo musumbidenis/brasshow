@@ -24,7 +24,7 @@ const wrapW = w => {
   const [a, b] = range(),
     A = TL.W(a),
     Z = TL.W(b);
-  return TL.T(loop.on && !seg() && w >= Z ? A + ((w - A) % (Z - A)) : w);
+  return TL.T(loop.on && w >= Z ? A + ((w - A) % (Z - A)) : w);
 };
 const tempoAt = t => {
   let q = base();
@@ -71,28 +71,13 @@ async function start() {
   if (!$('asDlg').open && V.count !== 'off') lead += countIn(Sound.now() + 0.12);
   begin(lead);
 }
-/* one to three bars of clicks before the music, from time t; returns how long they last */
+/* one bar of clicks before the music, from time t; returns how long they last */
 function countIn(t) {
   const B = clockBars()[barAt(tick)],
     u = (beatOf(B) * spt() * base()) / tempoAt(tick),
-    m = Math.max(2, Math.round(Music.barLen(B) / beatOf(B))),
-    n = m * V.cbars;
-  for (let q = 0; q < n; q++) Sound.click(t + q * u, q % m === 0);
-  return n * u;
-}
-/* speed training: play the loop (or the whole piece) again and again, a little faster each time */
-const TR = { on: false, n: 0 };
-const seg = () => TR.on || (loop.on && V.count === 'loop');
-function trainNext() {
-  if (!TR.on) return true;
-  if (++TR.n < TR.reps) return true;
-  TR.n = 0;
-  const up = TR.to >= TR.from,
-    p = set.pct + (up ? TR.by : -TR.by);
-  if (set.pct === TR.to) return false;
-  set.pct = up ? Math.min(TR.to, p) : Math.max(TR.to, p);
-  tempoText();
-  return true;
+    m = Math.max(2, Math.round(Music.barLen(B) / beatOf(B)));
+  for (let q = 0; q < m; q++) Sound.click(t + q * u, q === 0);
+  return m * u;
 }
 function begin(lead) {
   T0 = tick;
@@ -148,7 +133,7 @@ function feed() {
     for (let guard = 0; guard < 400; guard++) {
       let e = ev[p.ptr];
       if (!e || e.t >= b - 0.01) {
-        if (!loop.on || seg()) break;
+        if (!loop.on) break;
         p.ptr = ev.findIndex(x => x.t >= a - 0.01);
         if (p.ptr < 0 || ev[p.ptr].t >= b - 0.01) {
           p.ptr = ev.length;
@@ -170,14 +155,13 @@ function feed() {
   for (let guard = 0; guard < 400; guard++) {
     let c = clicks[ck];
     if (!c || c.t >= b - 0.01) {
-      if (!loop.on || seg() || !clicks.length) break;
+      if (!loop.on || !clicks.length) break;
       ck = clicks.findIndex(x => x.t >= a - 0.01);
       ckOff += loopW;
       c = clicks[ck];
     }
     if (W(c.t) + ckOff > lim) break;
-    if (met && (c.s || V.beat === 'all'))
-      Sound.click(Math.max(Sound.now(), c0 + (W(c.t) + ckOff - W0) * k), c.s);
+    if (met) Sound.click(Math.max(Sound.now(), c0 + (W(c.t) + ckOff - W0) * k), c.s);
     ck++;
   }
 }
@@ -268,34 +252,14 @@ function voice(p, smp, e, d, at, k) {
 }
 function frame() {
   if (!playing) return;
-  if (seg()) {
-    const [a, b] = range(),
-      end = c0 + (TL.W(b) - TL.W(T0)) * spt();
-    if (Sound.now() >= end - 0.07) {
-      if (trainNext()) {
-        tick = a;
-        let at = end;
-        if (V.count === 'loop' || TR.count) at += countIn(end);
-        begin(at - Sound.now());
-      } else if (Sound.now() >= end) {
-        TR.on = false;
-        stop();
-        tick = a;
-        tempoText();
-        toast(`Training finished at ${set.pct}%.`);
-        paint();
-      } else raf = requestAnimationFrame(frame);
-      return;
-    }
-  }
   const w = TL.W(T0) + Math.max(0, Sound.now() - Sound.lag() - c0) / spt();
-  if (!loop.on && !seg() && w >= TL.W(TL.total)) {
+  if (!loop.on && w >= TL.W(TL.total)) {
     stop();
     tick = 0;
     paint();
     return;
   }
-  tick = wrapW(Math.min(w, seg() ? TL.W(range()[1]) - 0.02 : 1e12));
+  tick = wrapW(w);
   paint();
   raf = requestAnimationFrame(frame);
 }
@@ -336,7 +300,6 @@ function icon() {
 }
 $('go').onclick = () => (WAIT.on ? listenEnd() : playing ? stop() : WAIT.want ? listen() : start());
 const setPct = v => {
-  TR.on = false;
   rejoin(() => {
     set.pct = Math.max(30, Math.min(150, v));
     tempoText();

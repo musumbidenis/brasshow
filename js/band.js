@@ -74,14 +74,15 @@ $('titleBtn').onclick = () => names();
 $('menuBtn').onclick = () => {
   menuFor('song');
 };
-/* one panel, opened from two places: Practice from the play bar, and the parts of the band from the Band tab */
+/* one panel, opened from two places: Settings from the play bar, and the parts of the band from the Band tab */
 let panelBy = 'mixBtn';
 function openPanel(by) {
   const d = $('mixDlg');
   panelBy = by;
-  drawMix();
-  if (by === 'partsBtn') partsPane();
-  else easy(true);
+  if (by === 'partsBtn') {
+    drawMix();
+    pane('Parts', 0);
+  } else easy();
   panel();
   d.show();
   $(by === 'partsBtn' ? 'mhT' : 'eH').focus({ preventScroll: true });
@@ -129,10 +130,8 @@ const SOUNDS = [
 let opened = -1;
 /* the list is built once, then only its states change, so the finger and the keyboard keep their place */
 function drawMix() {
-  const one = !band(),
-    pick = (t, nm) =>
-      `<select data-m="smp" aria-label="Sound of ${nm}">${SOUNDS.map(([k, n]) => `<option value="${k}"${(t.smp || '') === k ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
-  $('mixL').classList.toggle('one', one);
+  const pick = (t, nm) =>
+    `<select data-m="smp" aria-label="Sound of ${nm}">${SOUNDS.map(([k, n]) => `<option value="${k}"${(t.smp || '') === k ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
   $('mixL').innerHTML = rec.tracks
     .map((t, i) => {
       const nm = esc(trackName(t) || INST[t.set.inst].short),
@@ -140,11 +139,7 @@ function drawMix() {
         off = con && t.song.bars.length !== con.N && !V.repeats;
       return (
         `<li data-i="${i}"><button data-m="show">${nm}</button>` +
-        (one
-          ? pc
-            ? ''
-            : pick(t, nm)
-          : `<input type="range" min="-18" max="8" step="1" value="${t.vol || 0}" aria-label="Volume of ${nm}"><input type="checkbox" data-m="on" aria-label="Play ${nm}"><button class="ix" data-m="more" aria-expanded="${opened === i}" aria-label="More for ${nm}">${DOWN}</button>${off ? `<small class="warn">${t.song.bars.length} bars, the rest have ${con.N}</small>` : ''}${opened === i ? `<div class="xt"><button data-m="only" class="lk">Play only this one</button><label>Name<button data-m="name" class="lk">Edit</button></label>${pc ? '' : `<label>Sound${pick(t, nm)}</label>`}${i === rec.cur ? '' : `<label>Show in the score<input type="checkbox" data-m="hide"${t.hide ? '' : ' checked'}></label>`}</div>` : ''}`) +
+        `<input type="range" min="-18" max="8" step="1" value="${t.vol || 0}" aria-label="Volume of ${nm}"><input type="checkbox" data-m="on" aria-label="Play ${nm}"><button class="ix" data-m="more" aria-expanded="${opened === i}" aria-label="More for ${nm}">${DOWN}</button>${off ? `<small class="warn">${t.song.bars.length} bars, the rest have ${con.N}</small>` : ''}${opened === i ? `<div class="xt"><button data-m="only" class="lk">Play only this one</button><label>Name<button data-m="name" class="lk">Edit</button></label>${pc ? '' : `<label>Sound${pick(t, nm)}</label>`}${i === rec.cur ? '' : `<label>Show in the score<input type="checkbox" data-m="hide"${t.hide ? '' : ' checked'}></label>`}</div>` : ''}` +
         '</li>'
       );
     })
@@ -155,7 +150,7 @@ function syncMix() {
   let n = 0;
   [...$('mixL').children].forEach((li, i) => {
     const t = rec.tracks[i],
-      on = picked(t) || !band(),
+      on = picked(t),
       q = m => li.querySelector(`[data-m=${m}]`);
     if (on) n++;
     li.className = (i === rec.cur ? 'me' : '') + (on ? '' : ' off');
@@ -180,56 +175,28 @@ const fills = () =>
   document
     .querySelectorAll('#mixDlg input[type=range]')
     .forEach(x => x.style.setProperty('--p', ((x.value - x.min) / (x.max - x.min)) * 100 + '%'));
-/* the Practice sheet opens on the few things players change every day; the tabs hold the rest */
-function easy(on, tabTo) {
-  const d = $('mixDlg');
-  d.classList.toggle('plain', on);
-  $('easy').hidden = !on;
-  d.querySelector('.mh').hidden = on;
-  /* the parts of a band have their own place, on the Band tab */
-  $('mhT').hidden = true;
-  $('mixTabs').hidden = $('mixBack').hidden = false;
-  $('mt0').hidden = band();
-  if (on) for (const k of [0, 1, 2]) $('mp' + k).hidden = true;
-  else {
-    mixTab(tabTo);
-    $('mt' + ['mix', 'prac', 'look'].indexOf(tabTo)).focus({ preventScroll: true });
-  }
+/* Settings opens on the few things players change every day; More settings holds how the music looks */
+function easy() {
+  $('mixDlg').classList.add('plain');
+  $('easy').hidden = false;
+  $('mixDlg').querySelector('.mh').hidden = $('mp0').hidden = $('mp2').hidden = true;
 }
-function partsPane() {
-  const d = $('mixDlg');
-  d.classList.remove('plain');
+/* one page with a title: 0 the parts of the band, 2 the view */
+function pane(title, k) {
+  $('mixDlg').classList.remove('plain');
   $('easy').hidden = true;
-  d.querySelector('.mh').hidden = $('mhT').hidden = false;
-  $('mixTabs').hidden = $('mixBack').hidden = true;
-  mixTab('mix');
+  $('mixDlg').querySelector('.mh').hidden = $('mhT').hidden = false;
+  $('mhT').textContent = title;
+  $('mixBack').hidden = k === 0;
+  $('mp0').hidden = k !== 0;
+  $('mp2').hidden = k !== 2;
+  $('mhT').focus({ preventScroll: true });
 }
-$('toMore').onclick = () => easy(false, 'prac');
+$('toMore').onclick = () => pane('View', 2);
 $('mixBack').onclick = () => {
-  easy(true);
+  easy();
   panel();
   $('toMore').focus();
-};
-let mtab = 'mix';
-const mixTab = k => {
-  mtab = k;
-  ['mix', 'prac', 'look'].forEach((q, i) => {
-    $('mp' + i).hidden = q !== k;
-    $('mt' + i).setAttribute('aria-selected', q === k);
-    $('mt' + i).tabIndex = q === k ? 0 : -1;
-  });
-};
-$('mixTabs').onclick = e => {
-  const b = e.target.closest('[data-tab]');
-  if (b) mixTab(b.dataset.tab);
-};
-$('mixTabs').onkeydown = e => {
-  const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-  if (!d) return;
-  const T = band() ? ['prac', 'look'] : ['mix', 'prac', 'look'],
-    k = T[(T.indexOf(mtab) + d + T.length) % T.length];
-  mixTab(k);
-  $('mt' + ['mix', 'prac', 'look'].indexOf(k)).focus();
 };
 $('mixX').onclick = $('easyX').onclick = () => {
   $('mixDlg').close();
@@ -268,7 +235,7 @@ $('mixL').onclick = e => {
     i = rec.tracks.indexOf(t),
     m = b.dataset.m;
   /* the name is an easy place to tap: it turns the part on or off, like the switch */
-  if (m === 'show') return band() ? turnOn(k => (k === i ? !picked(t) : picked(rec.tracks[k]))) : undefined;
+  if (m === 'show') return turnOn(k => (k === i ? !picked(t) : picked(rec.tracks[k])));
   if (m === 'only') return turnOn(k => k === i);
   if (m === 'name') {
     $('mixDlg').close();
@@ -321,44 +288,25 @@ function panel() {
     else if (x.type === 'radio') x.checked = x.value === v;
     else x.value = v;
   });
-  const k = rec.ks || 0;
-  $('oKey').textContent = keyName();
-  $('oKs').textContent = k ? `${steps(k)} ${k > 0 ? 'higher' : 'lower'} than written` : 'As written';
-  $('ksDn').disabled = k <= -12;
-  $('ksUp').disabled = k >= 12;
   $('metE').checked = metro;
   $('cntE').checked = V.count !== 'off';
   $('waitE').checked = !!WAIT.want;
-  $('cbRow').hidden = V.count === 'off';
   fills();
   $('oZoom').textContent = V.zoom + '%';
   $('szDn').disabled = V.zoom <= 60;
   $('szUp').disabled = V.zoom >= 180;
-  $('trGo').textContent = TR.on ? 'Stop training' : 'Start training';
-  $('trWhat').textContent = TR.on
-    ? `Now at ${set.pct}%.`
-    : loop.on
-      ? `Repeats bars ${loop.a + 1} to ${loop.b + 1}.`
-      : 'Repeats the whole piece. Turn on the loop first to train a few bars.';
 }
-const sounds = () =>
-  Sound.options({
-    master: (V.mas / 100) ** 1.7,
-    click: (V.mvol / 100) ** 1.7,
-    delay: null,
-  });
-sounds();
+Sound.options({ master: 1, click: 1, delay: null });
 function option(e) {
   const x = e.target.closest('[data-o]');
   if (!x) return;
   const k = x.dataset.o,
-    v = x.type === 'checkbox' ? (x.checked ? 1 : 0) : x.type === 'range' || x.dataset.n ? +x.value : x.value;
+    v = x.type === 'checkbox' ? (x.checked ? 1 : 0) : x.type === 'range' ? +x.value : x.value;
   if (x.type === 'radio' && !x.checked) return;
   if (V[k] === v) return;
   V[k] = v;
   mem.set('view', JSON.stringify(V));
-  if (/^(mas|mvol)$/.test(k)) sounds();
-  else if (k === 'conc') rekey(rec.ks || 0);
+  if (k === 'conc') rekey(rec.ks || 0);
   else if (k === 'repeats') {
     stop();
     loop.on = false;
@@ -369,20 +317,28 @@ function option(e) {
     refresh(true);
     loop.b = Math.min(3, clockBars().length - 1);
     $('loopB').value = loop.b;
-  } else if (!/^(beat|count|cbars|follow)$/.test(k)) redraw();
+  } else if (!/^(count|follow)$/.test(k)) redraw();
   panel();
 }
 $('mixDlg').addEventListener('input', e => {
   if (e.target.type === 'range') option(e);
 });
 $('mixDlg').addEventListener('change', option);
+/* the key, in Instrument, clef and tempo */
+function keyRow() {
+  const k = rec.ks || 0;
+  $('oKey').textContent = keyName();
+  $('oKs').textContent = k ? `${steps(k)} ${k > 0 ? 'higher' : 'lower'} than written` : 'As written';
+  $('ksDn').disabled = k <= -12;
+  $('ksUp').disabled = k >= 12;
+}
 for (const [id, d] of [
   ['ksDn', -1],
   ['ksUp', 1],
 ])
   $(id).onclick = () => {
     rekey((rec.ks || 0) + d);
-    panel();
+    keyRow();
   };
 $('metE').onchange = () => (metro = $('metE').checked);
 $('cntE').onchange = () => {
@@ -409,36 +365,6 @@ for (const [id, d] of [
     redraw();
     panel();
   };
-$('trGo').onclick = () => {
-  if (TR.on) {
-    TR.on = false;
-    stop();
-    tempoText();
-    panel();
-    return;
-  }
-  stop();
-  Object.assign(TR, {
-    on: true,
-    n: 0,
-    from: +$('trA').value,
-    to: +$('trB').value,
-    by: +$('trS').value,
-    reps: +$('trN').value,
-    count: $('trC').checked,
-  });
-  set.pct = TR.from;
-  tick = range()[0];
-  tempoText();
-  $('mixDlg').close();
-  start();
-};
-$('trA').innerHTML = $('trB').innerHTML = Array.from(
-  { length: 25 },
-  (_, i) => `<option value="${30 + i * 5}">${30 + i * 5}%</option>`,
-).join('');
-$('trA').value = 60;
-$('trB').value = 100;
 $('big').hidden = !document.fullscreenEnabled;
 $('big').onclick = () => {
   document.fullscreenElement
@@ -478,6 +404,7 @@ $('bpm').innerHTML = Array.from({ length: 45 }, (_, i) => 40 + i * 4)
   .map(v => `<option>${v}</option>`)
   .join('');
 function fillSetup() {
+  keyRow();
   const I = INST[set.inst];
   $('inst').value = set.inst;
   $('src').value = set.src || 'auto';
