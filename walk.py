@@ -372,6 +372,23 @@ async def main():
         ok('the letters are kept with the app', await ev(pg, "(await document.fonts.load('700 16px Inter')).length>0"))
         await b.close()
 
+        # struck instruments, and notes far above the recordings: the sound goes on, with only a few sources for each note
+        b, pg = await fresh()
+        await ev(pg, "(window.made=0,(A=>{const f=A.createBufferSource;A.createBufferSource=function(){window.made++;return f.call(this)}})(BaseAudioContext.prototype))")
+        await pg.click('[data-open=demo]')
+        await ev(pg, "(tr().set.inst='mallets',refresh(true))")
+        await pg.click('#go')
+        ok('the xylophone plays on', await until(pg, 'playing&&tick>24*8', 14) and await ev(pg, 'window.made') < 40, await ev(pg, 'window.made'))
+        await pg.click('#go')
+        await ev(pg, "(async()=>{await Sound.load('trumpet');window.made=0;Sound.play('trumpet',116,Sound.now()+.1,2)})()")
+        ok('a very high note is held', 3 < await ev(pg, 'window.made') < 40, await ev(pg, 'window.made'))
+        # the same fault seen many times, each time with another number, is one report
+        n = await ev(pg, "(async()=>{const f=console.error,mk=i=>{const e=new RangeError('made up for a test: '+(-i/7));e.stack='x\\nat y';return e};for(let i=1;i<7;i++)dispatchEvent(new ErrorEvent('error',{error:mk(i),cancelable:true}));await new Promise(r=>setTimeout(r,3000));return (await Reports.all()).filter(r=>r.kind==='error').map(r=>r.n)})()")
+        ok('one fault makes one report', n == [6], n)
+        # slurs whose ends are on other lines
+        ok('a slur across a whole line can be drawn', await ev(pg, "(()=>{const s=JSON.parse(JSON.stringify(Music.demo()));Music.finger(s,{inst:'trumpet',src:'auto',oct:'auto',read:'auto'});s.bars[3].notes[0].si=2;s.bars[5].notes[0].se=3;s.bars[6].notes[0].ss=2;return s.bars.map((_,i)=>Engrave.line(s,[i],400,8,{})).every(l=>l.ops.length)})()"))
+        await b.close()
+
         for w, h in ((360, 640), (780, 360), (1280, 800)):
             b, pg = await fresh(w, h)
             await pg.set_input_files('#file', H + '/data/band1.pdf')

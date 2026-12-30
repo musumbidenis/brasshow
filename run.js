@@ -6,6 +6,7 @@ const run=(f,files)=>{ const r=cp.spawnSync('node',[path.join(tmp,f),...files],{
 for(const fam of ['ms','ly','Bravura','Petaluma','FinaleMaestro','Gonville']){ const t=run('evalpdf.js',ls('data',new RegExp('^'+fam+'_.*pdf$'))); sum('pdf notes '+fam,/(\d+)\/(\d+) notes/g,t); sum('pdf bars '+fam,/(\d+)\/(\d+) bars/g,t); }
 { const t=run('evalbooks.js',ls('data/books',/pdf$/)); sum('booklet songs',/songs (\d+)\/(\d+)/g,t); sum('booklet notes',/\| notes (\d+)\/(\d+)/g,t); }
 sum('choir notes',/>>\s+\S+ (\d+)\/(\d+)/g,run('evalchoir.js',ls('data/choir',/pdf$/))); sum('wind notes',/ (\d+)\/(\d+)/g,run('evalwind.js',ls('data/wind',/pdf$/))); sum('band notes',/ (\d+)\/(\d+)/g,run('evalband.js',ls('data',/^band1\.pdf$/)));
+{ const t=run('evalhook.js',[...ls('data',/^band1\.pdf$/),...ls('data/choir',/pdf$/)]); sum('band brackets left alone',/brackets (\d+)\/(\d+)/g,t); sum('unknown signs reported',/unknown (\d+)\/(\d+)/g,t); }
 sum('endings',/ (\d)\/(3)/g,run('evalends.js',ls('data',/^endings\.pdf$/)));
 { const t=run('evalvolta.js',[path.join(here,'data/ends')]); sum('ending bars',/endings (\d+)\/(\d+)/g,t); sum('playing order',/order (\d+)\/(\d+)/g,t); }
 sum('reported bars',/ (\d+)\/(2)$/gm,run('evalrep.js',ls('data',/^rep_.*pdf$/)));
