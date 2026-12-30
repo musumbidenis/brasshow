@@ -106,7 +106,7 @@ async function pen(P, col) {
     top = 44,
     foot = 46,
     w = W - 2 * mx;
-  out.setCreator('Brass Play-Along');
+  out.setCreator('NoteBook');
   const ok = s =>
     String(s)
       .replace(/[–—]/g, '-')

@@ -230,6 +230,58 @@ $('ptPocket').onclick = async () => {
 
 /* ---- a quiet reminder: music lives only on this device, so it needs a copy and a place on the home screen ---- */
 const newMusic = () => mem.set('unsaved', (+mem.get('unsaved') || 0) + 1);
+/* the app has a new address. A browser keeps music apart for each address, so it is handed over, once, from page to page */
+const MOVE = window.MOVE_TEST || { from: 'https://brasshow.pages.dev', to: 'https://notebook26.pages.dev' };
+function moveOver() {
+  const w = window.open(MOVE.to + '/#move');
+  if (!shelf.length) return;
+  const byFile = () =>
+    toast(
+      'If your music has not arrived, choose Back up all my music in the menu here, then open that file at the new address with Add music.',
+      20000,
+    );
+  if (!w) return byFile();
+  const wait = setTimeout(byFile, 25000);
+  let sent = 0;
+  addEventListener('message', async function f(e) {
+    if (e.origin !== MOVE.to || e.source !== w || !e.data) return;
+    clearTimeout(wait);
+    if (e.data.nb === 'ready' && !sent) {
+      sent = 1;
+      try {
+        w.postMessage(
+          { nb: 'music', all: await pack(await allSongs(), await allBooks(), await allPockets()) },
+          MOVE.to,
+        );
+      } catch (x) {
+        console.error(x);
+        byFile();
+      }
+    }
+    if (e.data.nb === 'done') {
+      removeEventListener('message', f);
+      mem.set('moved', 1);
+      drawCard();
+      toast('Your music is at the new address too. Use that one from now on.', 9000);
+    }
+  });
+}
+function moveIn() {
+  if (location.origin !== MOVE.to || location.hash !== '#move') return;
+  history.replaceState(history.state, '', location.pathname);
+  const w = window.opener;
+  if (!w) return;
+  let got = 0;
+  addEventListener('message', async e => {
+    if (got || e.origin !== MOVE.from || e.source !== w || !e.data || e.data.nb !== 'music') return;
+    if (!(e.data.all instanceof Blob)) return;
+    got = 1;
+    toast('Bringing your music over…', 120000);
+    await receive([e.data.all]);
+    w.postMessage({ nb: 'done' }, MOVE.from);
+  });
+  w.postMessage({ nb: 'ready' }, MOVE.from);
+}
 let askInstall = null;
 const standing = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches,
   isIos = /iPhone|iPad/.test(navigator.userAgent),
@@ -239,11 +291,18 @@ function drawCard() {
     el = $('card'),
     rest = k => Date.now() - (+mem.get('later-' + k) || 0) > 14 * 86400000;
   let k = '';
-  if (shelf.length && n >= 1 && canInstall() && rest('inst') && shelf.some(q => q.kind !== 'song'))
+  if (location.origin === MOVE.from && rest('move')) k = 'move';
+  else if (shelf.length && n >= 1 && canInstall() && rest('inst') && shelf.some(q => q.kind !== 'song'))
     k = 'inst';
   else if (n >= 5 && shelf.length && rest('back')) k = 'back';
   el.hidden = !k;
   if (!k) return;
+  if (k === 'move') {
+    const own = shelf.length && !mem.get('moved');
+    el.innerHTML = `<p>NoteBook has a new address: <b>${MOVE.to.slice(8)}</b>${own ? '. Take your music with you.' : ''}</p><button class="ix" data-c="later" aria-label="Not now">${ICO('M6 6l12 12M18 6L6 18')}</button><button class="main" data-c="move">${own ? 'Move my music' : 'Open it there'}</button>`;
+    el.dataset.k = k;
+    return;
+  }
   el.innerHTML =
     (k === 'inst'
       ? '<p>Keep your music safer and open it like an app: add it to your home screen.</p>'
@@ -255,6 +314,7 @@ $('card').onclick = e => {
   const b = e.target.closest('[data-c]');
   if (!b) return;
   if (b.dataset.c === 'back') return $('backBtn').click();
+  if (b.dataset.c === 'move') return mem.get('moved') ? window.open(MOVE.to) : moveOver();
   if (b.dataset.c === 'inst') $('inst2').click();
   mem.set('later-' + $('card').dataset.k, Date.now());
   drawCard();
@@ -263,3 +323,4 @@ $('card').onclick = e => {
 /* ---- start ---- */
 icon();
 use(demoRec(), 'home');
+moveIn();

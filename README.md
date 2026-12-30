@@ -1,4 +1,4 @@
-# Brass Play-Along
+# NoteBook
 
 Open a PDF part for trumpet/cornet, slide trombone, valve trombone or tuba. The app reads the notes, adds fingerings and plays the music while the valves or slide move.
 
@@ -6,7 +6,7 @@ It runs entirely in the browser. There is no build step and no server, and score
 
 ## Live site
 
-https://brasshow.pages.dev (Cloudflare Pages). Every push to `main` goes live by itself. Push changes to `next` instead: GitHub then runs all the tests, and moves `main` forward only when they pass (`.github/workflows/release.yml`).
+https://notebook26.pages.dev (Cloudflare Pages). The older address, https://brasshow.pages.dev, runs the same app and offers to move a player's music across (`MOVE` in `js/home.js`). Every push to `main` goes live by itself. Push changes to `next` instead: GitHub then runs all the tests, and moves `main` forward only when they pass (`.github/workflows/release.yml`).
 
 To run it on a computer: `python3 -m http.server`, then open `http://localhost:8000`.
 
@@ -45,7 +45,7 @@ A 4th valve is used only for notes below the 3-valve range on euphonium and bass
 | `js/print.js`, `js/audiofile.js` | Saving as PDF and as MP3 |
 | `js/offline.js` | Working without internet, new versions |
 | `app.js` | Only sends phones that still hold the old page to the new one |
-| `vendor/` | Outside code kept with the app: pdf.js, pdf-lib, tesseract.js and the two typefaces |
+| `vendor/` | Outside code kept with the app: pdf.js, pdf-lib, tesseract.js and the typeface |
 | `_headers` | The site's security rules |
 | `reader.js` | Reads notes from a PDF's drawing commands |
 | `symbols.js` | Music symbol shapes for reading and drawing |
@@ -98,6 +98,10 @@ A score for voices (two staves or four, with or without piano) opens "Who plays 
 ## Instruments
 
 Brass, French horn, saxophones, clarinets, flute and piccolo have fingerings. Drum kit, side drum, bass drum and cymbals light up as they are struck. Timpani, glockenspiel and other instruments play with note names only. Woodwind fingerings follow the basic charts of the Woodwind Fingering Guide (wfg.woodwind.org). Drum sounds are made in the browser.
+
+## Name, logo and letters
+
+The app is called NoteBook. The logo is the "Beamed pair" (the "oo" is two joined quavers), drawn in `index.html`; `favicon.svg`, `icon-192.png`, `icon-512.png`, `icon-mask.png` and `icon-apple.png` are its icons. All text is set in Inter, kept in `vendor/fonts`. The Besley and Figtree files stay there for one more release, for phones that still hold the page before this one.
 
 ## Colours
 

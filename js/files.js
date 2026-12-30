@@ -7,10 +7,14 @@ $('openBtn').onclick = () => {
 };
 /* ---- a score with its corrections, as one file: for a backup, or for another player.
    A plain text file, because phones share and open those everywhere ---- */
-const PACK = 'Brass Play-Along score';
+const PACK = 'NoteBook score',
+  /* files made before the app was called NoteBook open as well */
+  PACKS = [PACK, 'Brass Play-Along score'],
+  SITE = 'https://notebook26.pages.dev';
 const isPack = async f => {
   try {
-    return (await f.slice(0, PACK.length).text()) === PACK;
+    const t = await f.slice(0, 40).text();
+    return PACKS.some(k => t.startsWith(k + '\n'));
   } catch (e) {
     return false;
   }
@@ -29,10 +33,9 @@ async function pack(recs, shelf = [], pockets = []) {
   );
   let b = new TextEncoder().encode(text);
   if (window.CompressionStream) b = await squeeze(b, CompressionStream);
-  return new Blob(
-    [`${PACK}\nTo use this file, go to https://brasshow.pages.dev, tap Add music and choose it.\n` + b64(b)],
-    { type: 'text/plain' },
-  );
+  return new Blob([`${PACK}\nTo use this file, go to ${SITE}, tap Add music and choose it.\n` + b64(b)], {
+    type: 'text/plain',
+  });
 }
 /* the file may come from anyone: nothing in it may turn into part of the page */
 const clean = v => {
@@ -46,7 +49,7 @@ const clean = v => {
 };
 async function unpack(f) {
   const t = await f.text();
-  let b = un64(t.slice(t.indexOf('\n', PACK.length + 1) + 1).trim());
+  let b = un64(t.slice(t.indexOf('\n', t.indexOf('\n') + 1) + 1).trim());
   if (b[0] === 31 && b[1] === 139) {
     if (!window.DecompressionStream)
       throw new Msg("This phone's browser is too old to open this file. Update it and try again.");
@@ -198,22 +201,26 @@ sender(
       tracks: rec.tracks.map(t => Object.assign({}, t, { vol: 0, mute: false, focus: false })),
     }),
   ],
-  () => plain(rec.title || rec.tracks[0].song.title) + ' - play-along.txt',
+  () => plain(rec.title || rec.tracks[0].song.title) + ' - NoteBook.txt',
   true,
   'The score could not be sent.',
 );
-sender(
-  'backBtn',
-  async () => ((await DB.all()) || []).filter(r => r.id !== 'demo').map(r => upgrade(r)),
-  () => `Play-Along backup ${new Date().toISOString().slice(0, 10)}.txt`,
-  false,
-  'The backup could not be made.',
-  async () => {
+/* everything on this device: songs, booklets, pocket booklets */
+const allSongs = async () => ((await DB.all()) || []).filter(r => r.id !== 'demo').map(r => upgrade(r)),
+  allBooks = async () => {
     const out = [];
     for (const b of (await BK.all('books')) || []) out.push(await boxed(b));
     return out;
   },
-  async () => (await PK.all('books')) || [],
+  allPockets = async () => (await PK.all('books')) || [];
+sender(
+  'backBtn',
+  allSongs,
+  () => `NoteBook backup ${new Date().toISOString().slice(0, 10)}.txt`,
+  false,
+  'The backup could not be made.',
+  allBooks,
+  allPockets,
   () => {
     mem.set('unsaved', 0);
     drawCard();

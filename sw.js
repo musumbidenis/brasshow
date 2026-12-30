@@ -35,13 +35,11 @@ const FILES = [
   'manifest.webmanifest',
   'icon-192.png',
   'icon-512.png',
+  'icon-mask.png',
+  'icon-apple.png',
+  'favicon.svg',
   'vendor/fonts/fonts.css',
-  'vendor/fonts/besley-latin-600-normal.woff2',
-  'vendor/fonts/besley-latin-800-normal.woff2',
-  'vendor/fonts/figtree-latin-400-normal.woff2',
-  'vendor/fonts/figtree-latin-500-normal.woff2',
-  'vendor/fonts/figtree-latin-600-normal.woff2',
-  'vendor/fonts/figtree-latin-700-normal.woff2',
+  'vendor/fonts/inter-latin-wght-normal.woff2',
 ];
 const url = f => new URL(f, self.registration.scope).href,
   isHome = u => u === url('./') || u === url('index.html');

@@ -1,7 +1,2 @@
-/* The two typefaces, kept with the app. SIL Open Font License, see OFL.txt */
-@font-face{font-family:Besley;font-weight:600;font-display:swap;src:url(besley-latin-600-normal.woff2) format('woff2')}
-@font-face{font-family:Besley;font-weight:800;font-display:swap;src:url(besley-latin-800-normal.woff2) format('woff2')}
-@font-face{font-family:Figtree;font-weight:400;font-display:swap;src:url(figtree-latin-400-normal.woff2) format('woff2')}
-@font-face{font-family:Figtree;font-weight:500;font-display:swap;src:url(figtree-latin-500-normal.woff2) format('woff2')}
-@font-face{font-family:Figtree;font-weight:600;font-display:swap;src:url(figtree-latin-600-normal.woff2) format('woff2')}
-@font-face{font-family:Figtree;font-weight:700;font-display:swap;src:url(figtree-latin-700-normal.woff2) format('woff2')}
+/* The typeface, kept with the app. SIL Open Font License, see OFL-Inter.txt */
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(inter-latin-wght-normal.woff2) format('woff2')}

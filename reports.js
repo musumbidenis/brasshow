@@ -2,10 +2,9 @@
    player sends them. */
 const Reports = (() => {
   'use strict';
-  const APP = '2026-12-30h',
+  const APP = '2026-12-30i',
     KEEP = 250,
     ROOM = 12e6,
-    HOME = 'https://brasshow.pages.dev',
     KIND = {
       said: 'Reported by you',
       fix: 'Note corrected',
@@ -184,10 +183,9 @@ const Reports = (() => {
     return { ok };
   }
   const file = L =>
-    new Blob(
-      [JSON.stringify({ what: 'Brass Play-Along problem reports', v: 1, reports: L.map(packed) }, null, 1)],
-      { type: 'application/json' },
-    );
+    new Blob([JSON.stringify({ what: 'NoteBook problem reports', v: 1, reports: L.map(packed) }, null, 1)], {
+      type: 'application/json',
+    });
   /* faults in the app itself */
   const oops = (e, at) => {
     if (!e || /AbortError|NotAllowedError/.test(e.name || '') || /ResizeObserver|^net$/.test(e.message || ''))
@@ -230,7 +228,8 @@ const Reports = (() => {
     file,
     get online() {
       return (
-        !window.claude && (/(^|\.)brasshow\.pages\.dev$/.test(location.hostname) || !!window.REPORT_TEST)
+        !window.claude &&
+        (/(^|\.)(brasshow|notebook[a-z0-9-]*)\.pages\.dev$/.test(location.hostname) || !!window.REPORT_TEST)
       );
     },
     KIND,

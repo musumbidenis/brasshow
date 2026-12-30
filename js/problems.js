@@ -520,7 +520,7 @@ $('rpFile').onclick = async () => {
   try {
     await deliver(
       Reports.file(await Reports.all()),
-      `Play-Along reports ${new Date().toISOString().slice(0, 10)}.json`,
+      `NoteBook reports ${new Date().toISOString().slice(0, 10)}.json`,
       false,
     );
   } catch (e) {

@@ -2,7 +2,7 @@
 if (
   'serviceWorker' in navigator &&
   !window.claude &&
-  /(^|\.)brasshow\.pages\.dev$|^localhost$/.test(location.hostname)
+  /(^|\.)(brasshow|notebook[a-z0-9-]*)\.pages\.dev$|^localhost$/.test(location.hostname)
 )
   (async () => {
     try {
@@ -22,7 +22,7 @@ if (
       addEventListener('appinstalled', () => (askInstall = null));
       for (const [r, f] of [
         ['manifest', 'manifest.webmanifest'],
-        ['apple-touch-icon', 'icon-192.png'],
+        ['apple-touch-icon', 'icon-apple.png'],
       ]) {
         const l = document.createElement('link');
         l.rel = r;
