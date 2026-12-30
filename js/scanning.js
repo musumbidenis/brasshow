@@ -26,6 +26,15 @@ function scanner(L = 0) {
       up = false,
       id = 0;
     const jobs = new Map();
+    /* one picture at a time, also when a booklet and a new piece are being read together */
+    let last = Promise.resolve();
+    const inTurn =
+      f =>
+      (...a) => {
+        const r = last.then(() => f(...a));
+        last = r.catch(() => {});
+        return r;
+      };
     const plainWay = async () => {
       if (up) return;
       up = true;
@@ -33,16 +42,18 @@ function scanner(L = 0) {
       try {
         await need('scan-model.js');
         await need('scan.js');
-        y(async (op, m, say) => {
-          const g = new Uint8Array(m.g);
-          if (op === 'look') return Scan.look(g, m.w, m.h);
-          const r = await Scan.readPicture(g, m.w, m.h, { no: m.no, say, rest: () => nap(0) });
-          if (r.page) {
-            r.picture = r.page.picture;
-            delete r.page.picture;
-          }
-          return r;
-        });
+        y(
+          inTurn(async (op, m, say) => {
+            const g = new Uint8Array(m.g);
+            if (op === 'look') return Scan.look(g, m.w, m.h);
+            const r = await Scan.readPicture(g, m.w, m.h, { no: m.no, say, rest: () => nap(0) });
+            if (r.page) {
+              r.picture = r.page.picture;
+              delete r.page.picture;
+            }
+            return r;
+          }),
+        );
       } catch (e) {
         scan1[L] = null;
         n(e);
@@ -61,11 +72,13 @@ function scanner(L = 0) {
         if (up) return;
         up = true;
         return y(
-          (op, q, say) =>
-            new Promise((yes, no) => {
-              jobs.set(++id, { yes, no, say });
-              w.postMessage({ id, op, g: q.g.buffer, w: q.w, h: q.h, no: q.no }, [q.g.buffer]);
-            }),
+          inTurn(
+            (op, q, say) =>
+              new Promise((yes, no) => {
+                jobs.set(++id, { yes, no, say });
+                w.postMessage({ id, op, g: q.g.buffer, w: q.w, h: q.h, no: q.no }, [q.g.buffer]);
+              }),
+          ),
         );
       }
       const j = jobs.get(m.id);
@@ -146,7 +159,7 @@ async function scanOne(F, p, page, say, L) {
     const q = grey(c);
     c.width = 0;
     const r = await read('read', Object.assign(q, { no: p }), say);
-    if (PR.stop) throw new Msg('Stopped.');
+    if (halted.has(F)) throw new Msg('Stopped.');
     return r;
   };
   let r = await go(1900);
@@ -291,7 +304,14 @@ async function scanPage(F, p, page, n, next) {
   F.scans = F.scans || {};
   F.pics = F.pics || {};
   F.maps = F.maps || {};
-  PR.show(p + 1, n);
+  PR.show(F, p + 1, n);
+  /* the music comes first: the next page waits until it is over */
+  for (let said = 0; playing && !halted.has(F); said = 1) {
+    if (!said && PR.F === F) $('prT').textContent = 'Reading goes on when the music stops';
+    await nap(400);
+  }
+  if (halted.has(F)) throw new Msg('Stopped.');
+  PR.show(F, p + 1, n);
   let E = early.get(F.scans);
   if (!E) early.set(F.scans, (E = new Map()));
   const begin = (q, page, L) => {
@@ -300,7 +320,7 @@ async function scanPage(F, p, page, n, next) {
       f: 0,
       say: f => {
         o.f = f;
-        if (o.on) PR.step(q, n, f);
+        if (o.on) PR.step(F, q, n, f);
       },
     };
     o.r = scanOne(F, q, page, f => o.say(f), L);
@@ -311,11 +331,11 @@ async function scanPage(F, p, page, n, next) {
   E.delete(p);
   if (!me) me = begin(p, page, 0);
   me.on = 1;
-  PR.step(p, n, me.f);
+  PR.step(F, p, n, me.f);
   if (TWO && next && p + 1 < n && !E.has(p + 1) && !F.scans[p + 1])
     next(p + 1)
       .then(g => {
-        if (!PR.stop && !E.has(p + 1) && !F.scans[p + 1]) E.set(p + 1, begin(p + 1, g, 1 - me.L));
+        if (!halted.has(F) && !E.has(p + 1) && !F.scans[p + 1]) E.set(p + 1, begin(p + 1, g, 1 - me.L));
       })
       .catch(() => {});
   let r;
@@ -365,33 +385,75 @@ async function openFile(F) {
   for (let p = 0; p < F.n; p++) await scanPage(F, p, null, F.n, async () => null);
   return { numPages: F.n, getPage: async () => null, destroy() {}, cleanup() {} };
 }
+/* a strip at the top tells how a new piece is coming along. Nothing else has to wait for it */
+const halted = new WeakSet(),
+  quietly = F => !!(F.ref || F.id);
 const PR = {
-  stop: false,
-  show(i, n) {
-    $('toast').hidden = true;
-    $('prT').textContent = n > 1 ? `Reading page ${i} of ${n}` : 'Reading the picture';
-    if (!$('prDlg').open) {
-      this.stop = false;
-      $('prB').value = 0;
-      $('prDlg').showModal();
-      awake(true);
+  F: null,
+  tap: null,
+  hold: '',
+  put(name, text, stopB, okB) {
+    const was = $('prDlg').hidden;
+    $('prN').textContent = name;
+    $('prT').textContent = text;
+    for (const [id, t] of [
+      ['prX', stopB],
+      ['prOk', okB],
+    ]) {
+      $(id).hidden = !t;
+      $(id).textContent = t || '';
     }
+    $('prB').hidden = !this.F;
+    $('prDlg').hidden = false;
+    if (was) this.fit();
   },
-  step(p, n, f) {
-    $('prB').value = (p + f) / n;
+  /* the music makes room for the strip, or takes it back */
+  fit() {
+    lay = null;
+    if (view === 'play') paint(true);
+  },
+  show(F, i, n) {
+    if (quietly(F)) return awakeNow();
+    if (this.F !== F) {
+      this.F = F;
+      this.tap = null;
+      this.id = null;
+      $('prB').value = 0;
+      $('toast').hidden = true;
+      for (const d of ['openDlg', 'mixDlg']) if ($(d).open) $(d).close();
+      awakeNow();
+    }
+    this.put(titleOf(F), n > 1 ? `Reading page ${i} of ${n}` : 'Reading the picture', 'Stop');
+  },
+  step(F, p, n, f) {
+    if (this.F === F) $('prB').value = (p + f) / n;
+  },
+  /* what came of it, for a player who is busy with something else by now */
+  say(name, text, okB, tap, id) {
+    this.F = null;
+    this.tap = tap || null;
+    this.id = id || null;
+    this.put(name, text, okB && !tap ? okB : tap && id ? 'Later' : '', tap ? okB : '');
+    awakeNow();
+    if (document.querySelector('dialog[open]')) toast(`${name}: ${text}`, 5000);
   },
   done() {
-    if ($('prDlg').open) {
-      $('prDlg').close();
-      awake(false);
+    this.F = this.tap = this.id = null;
+    this.hold = '';
+    if (!$('prDlg').hidden) {
+      $('prDlg').hidden = true;
+      this.fit();
     }
+    awakeNow();
   },
 };
 $('prX').onclick = () => {
-  PR.stop = true;
+  if (!PR.F) return PR.done();
+  halted.add(PR.F);
   $('prT').textContent = 'Stopping…';
 };
-$('prDlg').addEventListener('cancel', e => {
-  e.preventDefault();
-  $('prX').click();
-});
+$('prOk').onclick = () => {
+  const f = PR.tap;
+  PR.done();
+  if (f) f();
+};

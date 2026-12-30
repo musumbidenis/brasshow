@@ -240,6 +240,7 @@ function use(r, go) {
   loop.b = Math.min(3, clockBars().length - 1);
   $('loopB').value = loop.b;
   persist();
+  if (PR.id && PR.id === rec.id) PR.done();
   show(go || 'play');
   bookBar();
 }
@@ -429,6 +430,7 @@ const place = (() => {
 let lock = null;
 const awake = on => {
   if (!navigator.wakeLock) return;
+  on = on || !!PR.F || !!(job && !job.off && job.b.scanned);
   if (on && !lock) {
     lock = navigator.wakeLock.request('screen').catch(() => null);
   } else if (!on && lock) {
@@ -436,6 +438,13 @@ const awake = on => {
     lock = null;
   }
 };
+const awakeNow = () => awake(playing || WAIT.on);
+/* the phone lets go of the screen when the app is left */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !lock) return;
+  lock = null;
+  awakeNow();
+});
 function show(v) {
   if (v === 'check') catchBack('check', () => show('play'));
   else dropBack('check');

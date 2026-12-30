@@ -419,7 +419,7 @@ const odd = () => (con ? rec.tracks.filter(t => t.song.bars.length !== con.N).ma
 async function take(list, add, whole) {
   if (!Array.isArray(list)) list = [list];
   $('err').hidden = true;
-  toast('Reading the score…', 60000);
+  const seat = { view, id: rec.id, rec };
   stop();
   const sent = [],
     rest = [];
@@ -429,20 +429,49 @@ async function take(list, add, whole) {
     if (!rest.length) return;
     list = rest;
   }
-  const files = [],
-    tracks = [],
-    skipped = [],
-    badF = [];
-  let choir = false;
   list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   {
     const pics = [];
     for (const f of list) if (!f.made && (await isPicture(f))) pics.push(f);
     if (pics.length) {
-      $('toast').hidden = true;
       return photos(pics, add);
     }
   }
+  /* one after the other: a piece added while another is being read waits its turn */
+  if (PR.F) toast(`This will be read after ${titleOf(PR.F)}.`);
+  else if (PR.hold) toast(`Check the songs in ${PR.hold} first. Then this will be read.`, 7000);
+  if (PR.F || PR.hold) for (const d of ['openDlg', 'mixDlg']) if ($(d).open) $(d).close();
+  const r = line.then(() => readAll(list, add, whole, seat));
+  line = r.catch(e => console.error(e));
+  return r;
+}
+let line = Promise.resolve();
+async function readAll(list, add, whole, seat) {
+  const files = [],
+    tracks = [],
+    skipped = [],
+    badF = [],
+    base = seat.rec,
+    called1 = list.length === 1 ? list[0].name.replace(/\.[^.]+$/, '') : many(list.length, 'file');
+  let choir = false;
+  /* is the player still where the file was chosen? Then the music opens by itself */
+  const here = () => {
+      const a = document.activeElement;
+      return (
+        view === seat.view &&
+        rec.id === seat.id &&
+        !playing &&
+        !WAIT.on &&
+        ![...document.querySelectorAll('dialog[open]')].some(d => !['openDlg', 'mixDlg'].includes(d.id)) &&
+        !(a && a.id === 'hq' && a.value)
+      );
+    },
+    sorry = m => {
+      if (!here()) return PR.say(called1, m, 'Close');
+      PR.done();
+      add ? toast(m, 8000) : fail(m);
+    };
+  if (here()) toast('Reading the score…', 60000);
   for (const f of list) {
     const stem = f.made ? f.name : f.name.replace(/\.[^.]+$/, '');
     try {
@@ -470,11 +499,25 @@ async function take(list, add, whole) {
       if ((F.pdf || f.made) && list.length === 1 && !add && !whole) {
         const O = await lookThrough(F);
         if (O && O.booklet) {
-          $('toast').hidden = true;
-          return review(F, O, f);
+          if (halted.has(F)) throw new Msg('Stopped.');
+          if (here()) {
+            PR.done();
+            $('toast').hidden = true;
+            return review(F, O, f);
+          }
+          /* the songs wait in the strip until the player has time for them */
+          return new Promise(y => {
+            PR.say(titleOf(F), `${many(O.songs.length, 'song')} found`, 'Check them', () => {
+              stop();
+              review(F, O, f);
+              y();
+            });
+            PR.hold = titleOf(F);
+          });
         }
       }
       const A = await readFile(F, list.length > 1 ? stem : '');
+      if (halted.has(F)) throw new Msg('Stopped.');
       A.tracks.forEach(t => {
         t.file = files.length;
         if (!t.name && (list.length > 1 || add)) t.name = stem;
@@ -491,12 +534,8 @@ async function take(list, add, whole) {
       skipped.push(...A.skipped);
       files.push(F);
     } catch (e) {
-      PR.done();
+      if (e.message === 'Stopped.') return PR.done();
       console.error(e);
-      if (e.message === 'Stopped.') {
-        $('toast').hidden = true;
-        return;
-      }
       const m =
         e.message === 'net'
           ? 'The PDF reader could not load. Check your internet connection and try again.'
@@ -521,68 +560,99 @@ async function take(list, add, whole) {
           },
           () => firstPage(f),
         );
-      if (list.length === 1) return add ? toast(m, 8000) : fail(m);
+      if (list.length === 1) return sorry(m);
       badF.push(stem + ' could not be read.');
     }
   }
   if (tracks.length && navigator.storage && navigator.storage.persist)
     navigator.storage.persist().catch(() => {});
   if (!tracks.length)
-    return fail(
+    return sorry(
       'None of these files could be read. Open PDFs exported from a notation program, or MusicXML files.',
     );
-  let r;
-  if (add && rec.id !== 'demo') {
-    r = rec;
-    const o = r.files.length;
-    tracks.forEach(t => (t.file += o));
-    r.files = r.files.concat(files);
-    r.tracks.forEach(t => (t.name = trackName(t)));
-    r.tracks = r.tracks.concat(tracks);
-  } else {
-    r = { id: 's' + Date.now(), when: Date.now(), files, tracks };
-    newMusic();
+  /* parts for a piece the player has left wait too: that piece may be playing, or open for changes */
+  if (add && base.id !== 'demo' && !here())
+    return PR.say(called1, 'Ready to join ' + (base.title || 'your piece'), 'Add', async () => {
+      stop();
+      if (rec.id !== base.id)
+        use((base.book ? await songOf(base.id) : await DB.get(base.id)) || base, 'play');
+      settled(rec);
+    });
+  settled(base);
+  function settled(base) {
+    let r;
+    if (add && base.id !== 'demo') {
+      r = base;
+      const o = r.files.length;
+      tracks.forEach(t => (t.file += o));
+      r.files = r.files.concat(files);
+      r.tracks.forEach(t => (t.name = trackName(t)));
+      r.tracks = r.tracks.concat(tracks);
+    } else {
+      r = { id: 's' + Date.now(), when: Date.now(), files, tracks };
+      newMusic();
+    }
+    if (choir && !add) castChoir(r);
+    // the same part twice, once in a full score and once on its own: keep the player's own
+    if (r.files.length > 1) {
+      const cnt = r.files.map((_, i) => r.tracks.filter(t => t.file === i).length);
+      r.tracks = r.tracks.filter(
+        t =>
+          !(
+            cnt[t.file] > 1 &&
+            r.tracks.some(
+              q =>
+                q !== t &&
+                q.file !== t.file &&
+                cnt[q.file] === 1 &&
+                (q.name || '').toLowerCase() === (t.name || '').toLowerCase() &&
+                q.song.bars.length === t.song.bars.length,
+            )
+          ),
+      );
+    }
+    const own = add ? null : undefined,
+      me = add && base.tracks[base.cur];
+    settle(r);
+    if (list.length > 1 && !add) {
+      const c = r.tracks[r.cur];
+      r.tracks = r.tracks
+        .map((t, i) => [RANK[t.set.inst] ?? 9, i, t])
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+        .map(x => x[2]);
+      r.cur = r.tracks.indexOf(c);
+    }
+    if (me) {
+      const k = r.tracks.indexOf(me);
+      if (k >= 0) r.cur = k;
+    }
+    const open = r => {
+      $('toast').hidden = true;
+      for (const d of ['openDlg', 'mixDlg']) if ($(d).open) $(d).close();
+      use(r, 'play');
+      if (r.voices && !add) assign(true);
+      else notice(skipped, badF);
+    };
+    if (add || here()) {
+      PR.done();
+      open(r);
+    } else {
+      /* keep it among the music, and say so */
+      r.title = r.tracks[0].song.title;
+      DB.put(lighter(r)).then(() => view === 'home' && library());
+      PR.say(
+        r.title,
+        'Ready to play',
+        'Open',
+        async () => {
+          const q = await DB.get(r.id);
+          if (q) open(q);
+        },
+        r.id,
+      );
+    }
+    logReading(r);
   }
-  if (choir && !add) castChoir(r);
-  // the same part twice, once in a full score and once on its own: keep the player's own
-  if (r.files.length > 1) {
-    const cnt = r.files.map((_, i) => r.tracks.filter(t => t.file === i).length);
-    r.tracks = r.tracks.filter(
-      t =>
-        !(
-          cnt[t.file] > 1 &&
-          r.tracks.some(
-            q =>
-              q !== t &&
-              q.file !== t.file &&
-              cnt[q.file] === 1 &&
-              (q.name || '').toLowerCase() === (t.name || '').toLowerCase() &&
-              q.song.bars.length === t.song.bars.length,
-          )
-        ),
-    );
-  }
-  const own = add ? null : undefined,
-    me = add && rec.tracks[rec.cur];
-  settle(r);
-  if (list.length > 1 && !add) {
-    const c = r.tracks[r.cur];
-    r.tracks = r.tracks
-      .map((t, i) => [RANK[t.set.inst] ?? 9, i, t])
-      .sort((a, b) => a[0] - b[0] || a[1] - b[1])
-      .map(x => x[2]);
-    r.cur = r.tracks.indexOf(c);
-  }
-  if (me) {
-    const k = r.tracks.indexOf(me);
-    if (k >= 0) r.cur = k;
-  }
-  $('toast').hidden = true;
-  for (const d of ['openDlg', 'mixDlg']) if ($(d).open) $(d).close();
-  use(r, 'play');
-  logReading(r);
-  if (r.voices && !add) assign(true);
-  else notice(skipped, badF);
 }
 async function readPdf(F, opt, say, D) {
   const lib = F.pdf ? await pdfjs() : { OPS: {} },
@@ -612,7 +682,6 @@ async function readPdf(F, opt, say, D) {
       ),
     );
   } finally {
-    PR.done();
     if (!D && d.destroy) d.destroy();
     for (const q of strange)
       Reports.add(

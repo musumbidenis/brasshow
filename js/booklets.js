@@ -178,10 +178,9 @@ async function lookThrough(F) {
       scans: F.scans || (F.scans = {}),
       scan: (p, page) => scanPage(F, p, page, doc.numPages, q => doc.getPage(q + 1)),
       progress: (i, n) => {
-        if (n > 2 && !$('prDlg').open) toast(`Looking through page ${i} of ${n}…`, 60000);
+        if (n > 2 && PR.F !== F) toast(`Looking through page ${i} of ${n}…`, 60000);
       },
     });
-  PR.done();
   if (O && O.booklet) {
     O.doc = doc;
     O.cache = cache;
@@ -633,9 +632,11 @@ async function runBook(b) {
   if (job && job.b === b && !job.off) return;
   if (job) job.off = true;
   const j = (job = { b, off: false });
+  awakeNow();
+  tell(b);
   b.paused = 0;
   for (;;) {
-    while (playing && !j.off) await nap(500);
+    while ((playing || PR.F) && !j.off) await nap(500);
     const s = !j.off && b.songs.find(s => s.state === 'todo');
     if (!s) break;
     tell(b);
@@ -651,6 +652,7 @@ async function runBook(b) {
   }
   if (job === j) {
     job = null;
+    awakeNow();
     if (bfile && bfile.id === b.id && bfile.was && !b.songs.some(s => s.state === 'todo')) await keepFile();
     /* everything is read: let the file go. It is opened again when it is needed */ if (D2()) {
       const d = bdoc;
@@ -663,6 +665,7 @@ async function runBook(b) {
 }
 const pause = b => {
   if (job && job.b === b) job.off = true;
+  awakeNow();
   b.paused = 1;
   saveBook(b);
   tell(b);
@@ -762,7 +765,9 @@ function tell(b, s) {
   $('bkPt').textContent = stale
     ? 'The app reads better now than when these songs were read.'
     : on
-      ? `Reading song ${n - left + 1} of ${n}. You can open the ones that are ready.`
+      ? PR.F
+        ? `${titleOf(PR.F)} is being read first.`
+        : `Reading song ${n - left + 1} of ${n}. You can open the ones that are ready.`
       : `${n - left} of ${n} songs read.`;
   $('bkStop').textContent = stale ? 'Read again' : on ? 'Stop' : 'Continue';
   $('bkBarP').value = (n - left) / n;
@@ -797,7 +802,11 @@ $('bkL').onclick = e => {
   if (a.dataset.a === 'edit') return editSong(s);
   playSong(b, s);
 };
-async function playSong(b, s, quiet) {
+let tapped = 0;
+async function playSong(b, s) {
+  const me = ++tapped,
+    at = rec.id,
+    list = $('bkDlg').open;
   if (s.state === 'check') {
     toast(`${s.title}: ${s.why || 'the notes could not be read.'}`, 7000);
     return false;
@@ -812,6 +821,11 @@ async function playSong(b, s, quiet) {
       return false;
     }
     tell(b, s);
+    /* someone who went on to another song meanwhile is left in peace */
+    if (me !== tapped || at !== rec.id || list !== $('bkDlg').open || playing) {
+      if (me === tapped && s.state === 'ready') toast(`${s.title} is ready.`);
+      return false;
+    }
     $('toast').hidden = true;
     if (s.state !== 'ready') return playSong(b, s);
   }

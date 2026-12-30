@@ -306,9 +306,14 @@ $('nextBad').onclick = () => {
 $('toPlay').onclick = () => show('play');
 $('hint').onclick = async e => {
   if (e.target.dataset.h !== 'again') return;
+  if (PR.F) return toast(`${titleOf(PR.F)} is still being read. Try again when it is done.`);
+  const o = rec,
+    f = file(),
+    was = song;
+  toast('Reading it again…', 60000);
   try {
-    const o = rec,
-      A = await readFile(file(), '');
+    const A = await readFile(f, '');
+    if (halted.has(f)) throw new Msg('Stopped.');
     const r = {
       id: o.id,
       book: o.book,
@@ -319,8 +324,8 @@ $('hint').onclick = async e => {
     };
     if (A.choir) castChoir(r);
     r.tracks.forEach(t => {
-      t.song.title = song.title;
-      if (!t.song.tempo) t.song.tempo = song.tempo;
+      t.song.title = was.title;
+      if (!t.song.tempo) t.song.tempo = was.tempo;
     });
     $('toast').hidden = true;
     groups0 = null;
@@ -332,9 +337,16 @@ $('hint').onclick = async e => {
           r.tracks[i].own = 1;
         }
       });
-    use(r, 'check');
+    if (PR.F === f) PR.done();
+    $('toast').hidden = true;
+    if (rec.id !== o.id) return store(r);
+    use(r, view);
     notice(A.skipped);
   } catch (x) {
+    if (PR.F === f) PR.done();
+    halted.delete(f);
+    $('toast').hidden = true;
+    if (x.message === 'Stopped.') return;
     console.error(x);
     toast('The score could not be read again. Check your connection.');
   }
