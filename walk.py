@@ -389,6 +389,20 @@ async def main():
         ok('a slur across a whole line can be drawn', await ev(pg, "(()=>{const s=JSON.parse(JSON.stringify(Music.demo()));Music.finger(s,{inst:'trumpet',src:'auto',oct:'auto',read:'auto'});s.bars[3].notes[0].si=2;s.bars[5].notes[0].se=3;s.bars[6].notes[0].ss=2;return s.bars.map((_,i)=>Engrave.line(s,[i],400,8,{})).every(l=>l.ops.length)})()"))
         await b.close()
 
+        # a full score whose staves are not joined at the left, scanned a little askew
+        b, pg = await fresh()
+        await pg.set_input_files('#file', H + '/data/scanned_score.pdf')
+        await until(pg, "view==='play'||document.getElementById('rvDlg').open", 90)
+        ok('a scanned full score is one song with its four parts', await ev(pg, "view==='play'&&rec.tracks.length===4&&rec.tracks.every(t=>t.song.bars.length===40)"), await ev(pg, "[view,rec.tracks.length,song.bars.length].join()"))
+        # and a booklet can always be opened as one song
+        await b.close(); b, pg = await fresh()
+        await pg.set_input_files('#file', H + '/data/scanned_book.pdf')
+        await pg.wait_for_selector('#rvDlg[open]', timeout=90000)
+        ok('the button for one song is at the top', await ev(pg, "document.getElementById('rvOne').getBoundingClientRect().bottom<innerHeight*.6"))
+        await pg.click('#rvOne')
+        ok('a booklet opens as one song on request', await until(pg, "view==='play'&&rec.tracks.reduce((n,t)=>n+t.song.bars.length,0)===96&&!document.querySelector('dialog[open]')", 60))
+        await b.close()
+
         # writing music
         rules = [subprocess.run(['node', H + '/write/rules.js', str(n), app], capture_output=True, text=True) for n in (1, 2, 3)]
         ok('the rules for writing hold in thousands of made-up edits', all(r.returncode == 0 for r in rules), ' '.join(r.stdout[-300:] + r.stderr[-300:] for r in rules if r.returncode))
