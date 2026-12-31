@@ -704,6 +704,120 @@
     return groups;
   }
 
+  /* what shows that two staves sound together when no line joins them at the left, or a scan has lost that line:
+     their barlines stand at the same places. And a time signature stands on all of them or on none */
+  function traits(pg, a) {
+    const S = a.S,
+      xs = [];
+    for (const v of pg.sv.V)
+      if (
+        /* from line to line of the staff, or right through to the next one. A stem ends somewhere between */
+        (Math.abs(v.y0 - a.top) < S * 0.3 || v.y0 < a.top - S * 3) &&
+        (Math.abs(v.y1 - a.bot) < S * 0.3 || v.y1 > a.bot + S * 3) &&
+        v.x > a.x0 + S * 5 &&
+        v.x < a.x1 - S * 2 &&
+        !xs.some(x => Math.abs(x - v.x) < S)
+      )
+        xs.push(v.x);
+    let ts = false,
+      clef = '';
+    if (pg.seen) {
+      const i = pg.sv.staves.indexOf(a),
+        Q = pg.seen.sym.filter(q => q.st === i);
+      ts = Q.some(q => /^t(s|ime)/.test(q.c) && q.x < a.x0 + S * 14);
+      clef = (Q.filter(q => /^[fg]Clef/.test(q.c)).sort((p, q) => p.x - q.x)[0] || { c: ' ' }).c[0].trim();
+    } else
+      for (const q of [...pg.glyphs.filter(q => q.b), ...pg.sv.rest.filter(q => q.polys && !q.stroke)]) {
+        const b = q.b;
+        if (
+          !b ||
+          b.x0 < a.x0 ||
+          b.x1 > a.x0 + S * 14 ||
+          b.y0 < a.top - S * 0.6 ||
+          b.y1 > a.bot + S * 0.6 ||
+          b.y1 - b.y0 < S * 1.2
+        )
+          continue;
+        const c = classify(q.polys, b, S);
+        if (c && /^[fg]Clef/.test(c.c) && c.s > 0.6 && !clef) clef = c.c[0];
+        if (c && /^ts/.test(c.c) && c.s > 0.6) ts = true;
+      }
+    return { xs, ts, clef, S, x0: a.x0 };
+  }
+  /* pages: for each page its groups of staves, each a list of traits. Gives for each page which groups belong together */
+  function together(pages) {
+    const same = (a, b) => {
+        const [p, q] = a.xs.length <= b.xs.length ? [a.xs, b.xs] : [b.xs, a.xs];
+        if (p.length < 2) return null;
+        /* on a photo that lies a little askew all barlines move over by the same bit */
+        let hit = 0;
+        for (const d of [0, ...p.flatMap(x => q.map(y => y - x)).filter(d => Math.abs(d) < a.S * 2)])
+          hit = Math.max(hit, p.filter(x => q.some(y => Math.abs(x + d - y) < a.S * 0.8)).length);
+        return hit / Math.max(p.length, q.length * 0.75);
+      },
+      plain = pages.map(G => G.map((_, i) => [i])),
+      size = {};
+    pages.forEach(G => G.forEach(g => (size[g.length] = (size[g.length] || 0) + 1)));
+    /* how well the staves fit when every k of them sound together */
+    const fit = k => {
+      const at = Array.from({ length: k - 1 }, () => []),
+        across = [];
+      let agree = 0,
+        n = 0,
+        timed = 0,
+        mixed = 0;
+      for (const G of pages) {
+        const L = G.flat();
+        if (L.length % k) return null;
+        for (let i = 0; i + 1 < L.length; i++) {
+          const v = same(L[i], L[i + 1]);
+          if (v !== null) ((i + 1) % k ? at[i % k] : across).push(v);
+        }
+        for (let i = 0; i < L.length; i += k) {
+          const g = L.slice(i, i + k),
+            t = g.filter(s => s.ts).length;
+          n++;
+          if (t <= k * 0.34 || t >= k * 0.6) agree++;
+          if (t >= Math.max(2, k * 0.6)) timed++;
+          if (g.some(s => s.clef === 'f') && g.some(s => s.clef === 'g')) mixed++;
+        }
+      }
+      const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+      if (at.some(a => !a.length || mean(a) < 0.72) || agree < n * 0.8) return null;
+      if (!timed && !(mixed === n && n > 1)) return null;
+      if (across.length && mean(across) > 0.7 && !(mixed === n)) return null;
+      return mean(at.flat());
+    };
+    const big = Math.max(1, ...Object.keys(size).map(Number));
+    if (big > 1) {
+      /* most systems are whole, a few came apart: put those together that make up one of the usual size */
+      if (size[big] < 2 && Object.keys(size).length > 1) return plain;
+      return pages.map(G => {
+        const out = [];
+        for (let i = 0; i < G.length; i++) {
+          let n = G[i].length,
+            z = i;
+          while (n < big && z + 1 < G.length) n += G[++z].length;
+          const L = G.slice(i, z + 1).flat(),
+            v = L.slice(1)
+              .map((s, q) => same(L[q], s))
+              .filter(x => x !== null);
+          if (z > i && n === big && v.length && v.every(x => x > 0.6)) {
+            out.push(Array.from({ length: z - i + 1 }, (_, q) => i + q));
+            i = z;
+          } else out.push([i]);
+        }
+        return out;
+      });
+    }
+    const most = Math.min(40, ...pages.filter(G => G.length).map(G => G.length));
+    for (let k = most; k > 1; k--)
+      if (fit(k) !== null)
+        return pages.map(G =>
+          Array.from({ length: G.length / k }, (_, q) => Array.from({ length: k }, (_, j) => q * k + j)),
+        );
+    return plain;
+  }
   /* ---------- 3. symbol recognition ---------- */
   const MUSIC =
     /leland|bravura|emmentaler|feta|mscore|gootville|gonville|petaluma|maestro|opus|sonata|petrucci|engraver|helsinki|inkpen|musejazz|leipzig|sebastian|jazz|broadway|ash|academico|music|chaconne|reprise|norfolk|november|mus|noteperf|dorico/i;
@@ -2930,6 +3044,13 @@
       pg.L = pageLines(pg);
       pages.push(pg);
     }
+    if (pages.some(pg => pg.groups.length > 1)) {
+      const J = together(pages.map(pg => pg.groups.map(g => g.s.map(a => traits(pg, a)))));
+      pages.forEach((pg, i) => {
+        if (J[i].length < pg.groups.length)
+          pg.groups = J[i].map(ix => ({ k: pg.groups[ix[0]].k, s: ix.flatMap(q => pg.groups[q].s) }));
+      });
+    }
     const F = findParts(pages, instOf),
       P = F.parts,
       memo = {};
@@ -3781,9 +3902,12 @@
           (s.x0 > left + s.S * 1.5 ? 1 : 0) +
           (cur && num && +num === +cur.no + 1 ? 3 : 0) -
           (s.num > 1 ? 4 : 0);
+        /* in a score of several staves the first line of a song always shows its time signature or its number */
+        const inside = s.n > 1 && !s.ts && !num;
         if (
           !cur ||
           (!again &&
+            !inside &&
             (pts + mark >= 5 ||
               (pts >= 2 && prev.end === 2 && !(s.num > 1)) ||
               (pts === 0 && mark >= 4 && prev.end === 2 && s.ts && (!numbered || !s.num))))
@@ -3838,6 +3962,19 @@
         );
       } else tail = [];
     }
+    /* a double bar and a new time signature also stand in the middle of a song. Only a title or a number makes a new one:
+       when most of the pieces have neither, they all belong to the song before them */
+    const own = s => !!(s.title || s.no),
+      loose = out.filter((s, i) => i && !own(s)).length,
+      all = out.slice(),
+      join = L =>
+        L.reduce((a, s) => {
+          if (a.length && !own(s)) a[a.length - 1].sys = a[a.length - 1].sys.concat(s.sys);
+          else a.push(Object.assign({}, s));
+          return a;
+        }, []);
+    if (loose && (out.filter(own).length < 2 || loose > out.length / 2))
+      out.splice(0, out.length, ...join(out));
     const cover = P.filter(p => !p.sys.length && p.no < (S[0].p || 0))
         .flatMap(p => p.L)
         .filter(l => /[\p{L}]{3}/u.test(l.s) && !CREDIT.test(l.s))
@@ -3866,6 +4003,8 @@
     }
     return {
       songs: out,
+      /* the pieces as they were before they were put together, should it be a booklet after all */
+      pieces: all.length > out.length ? all : null,
       skip,
       bass: S.filter(s => s.clef === 'f').length > S.length / 2,
       many: S.filter(s => s.n > 1).length > S.length / 2,
@@ -3893,7 +4032,8 @@
   };
   async function outline(doc, OPS, opt = {}) {
     const instOf = opt.instOf || (root.Music && root.Music.instOf) || (() => null),
-      P = [];
+      P = [],
+      T = [];
     for (let i = 1; i <= doc.numPages; i++) {
       if (opt.progress && opt.progress(i, doc.numPages) === false) return null;
       const page = opt.scans && opt.scans[i - 1] && !opt.scans[i - 1].ky ? null : await doc.getPage(i);
@@ -3902,14 +4042,30 @@
       if (page && opt.scan && pg.images && !staves(pg).staves.length)
         pg = (await opt.scan(i - 1, page)) || pg;
       P.push(survey(pg, i - 1, instOf));
+      T.push(systems(pg.sv).map(g => g.s.map(a => Object.assign(traits(pg, a), { top: a.top }))));
       if (page && opt.cache && opt.cache.size < (opt.most || 24) && !pg.seen) opt.cache.set(i - 1, pg);
       if (page && page.cleanup) page.cleanup();
       if (i % 3 === 0) await new Promise(r => setTimeout(r));
     }
+    /* staves that sound together are one line of the score */
+    T.forEach(G => G.sort((a, b) => a[0].top - b[0].top));
+    together(T).forEach((J, i) => {
+      if (J.length < P[i].sys.length)
+        P[i].sys = J.map(ix => {
+          const L = ix.map(q => P[i].sys[q]);
+          return Object.assign({}, L[0], {
+            bot: Math.max(...L.map(s => s.bot)),
+            n: L.reduce((a, s) => a + s.n, 0),
+            ts: L.some(s => s.ts),
+          });
+        });
+    });
     const o = split(P, instOf);
     if (!o) return null;
     const parts = o.songs.filter(s => instOf(s.title)).length;
-    o.booklet = (o.titles >= 2 || o.songs.length >= 3) && parts < o.songs.length * 0.4;
+    o.booklet =
+      (o.titles >= 2 || (o.songs.length >= 3 && o.songs.filter(s => s.title || s.no).length >= 2)) &&
+      parts < o.songs.length * 0.4;
     return o;
   }
   root.Reader = {

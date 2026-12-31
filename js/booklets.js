@@ -181,10 +181,11 @@ async function lookThrough(F) {
         if (n > 2 && PR.F !== F) toast(`Looking through page ${i} of ${n}…`, 60000);
       },
     });
-  if (O && O.booklet) {
+  if (O) {
     O.doc = doc;
     O.cache = cache;
-  } else looked.set(F, { doc, cache });
+  }
+  if (!O || !O.booklet) looked.set(F, { doc, cache });
   return O;
 }
 const oneOf = k => pickInst(k) || null,

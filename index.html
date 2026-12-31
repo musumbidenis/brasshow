@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="30k">
+<html lang="en" data-v="30l">
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#ffffff"><title>NoteBook</title>
@@ -389,13 +389,13 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
   <strong>Octave</strong><div class="pre" id="cmO"><button data-o="-1">Lower</button><button data-o="0">As sung</button><button data-o="1">Higher</button></div>
   <div class="end"><button data-close class="main">Done</button></div></dialog>
 <dialog id="rvDlg" class="tall" aria-labelledby="rvH"><h2 id="rvH" tabindex="-1" autofocus>Songs in this booklet</h2>
-  <p id="rvT" role="status"></p><p id="rvW" class="warn" hidden></p>
+  <p id="rvT" role="status"></p><button id="rvOne" class="out" style="width:100%;margin-bottom:14px">This is all one song</button><p id="rvW" class="warn" hidden></p>
   <div class="row"><label for="rvN">Name of the booklet</label><input id="rvN" type="text" maxlength="80" autocomplete="off"></div>
   <div class="row"><label for="rvI">Which instrument will play it?</label><select id="rvI"></select><small id="rvIn"></small></div>
   <button id="rvSb" class="lk">Printed for a different instrument?</button><div class="row" id="rvSrow"><label for="rvS">The notes are printed for</label><select id="rvS"></select></div>
   <div class="row" id="rvCrow"><label for="rvC">If the songs are for a choir, who plays the voices?</label><select id="rvC"><option value="small">Small group</option><option value="full">Brass band</option><option value="wind">Wind band</option><option value="sax">Saxophones</option></select></div>
   <ul id="rvL"></ul>
-  <div class="end wide"><button id="rvOne" class="out">Open as one piece</button><button id="rvGo" class="main">Save booklet</button></div></dialog>
+  <div class="end"><button id="rvGo" class="main">Save booklet</button></div></dialog>
 <dialog id="bkDlg" class="tall" aria-labelledby="bkT"><h2 id="bkT" tabindex="-1" autofocus></h2>
   <div id="bkP" hidden><p id="bkPt" role="status"></p><button id="bkStop" class="lk"></button><progress id="bkBarP" max="1" value="0" aria-label="Songs read"></progress></div>
   <div class="find"><input id="bkQ" type="search" placeholder="Find a song" aria-label="Find a song" autocomplete="off"><div id="bkF" role="group" aria-label="Show only"></div></div>

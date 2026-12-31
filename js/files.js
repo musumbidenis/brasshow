@@ -460,7 +460,8 @@ async function readAll(list, add, whole, seat) {
     badF = [],
     base = seat.rec,
     called1 = list.length === 1 ? list[0].name.replace(/\.[^.]+$/, '') : many(list.length, 'file');
-  let choir = false;
+  let choir = false,
+    maybe = null;
   /* is the player still where the file was chosen? Then the music opens by itself */
   const here = () => {
       const a = document.activeElement;
@@ -505,6 +506,8 @@ async function readAll(list, add, whole, seat) {
       }
       if ((F.pdf || f.made) && list.length === 1 && !add && !whole) {
         const O = await lookThrough(F);
+        if (O && !O.booklet && O.pieces && O.pieces.length > 2)
+          maybe = () => review(F, Object.assign(O, { songs: O.pieces }), f);
         if (O && O.booklet) {
           if (halted.has(F)) throw new Msg('Stopped.');
           if (here()) {
@@ -639,6 +642,12 @@ async function readAll(list, add, whole, seat) {
       use(r, 'play');
       if (r.voices && !add) assign(true);
       else notice(skipped, badF);
+      /* no titles were found, so it was read as one song. The player knows better if it is not */
+      if (maybe && $('toast').hidden)
+        toast('Read as one song. If it is a booklet, tap here to divide it.', 9000, () => {
+          stop();
+          maybe();
+        });
     };
     if (add || here()) {
       PR.done();
