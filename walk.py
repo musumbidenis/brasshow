@@ -477,6 +477,30 @@ async def main():
         ok('what is typed in Find a song can be read', await ev(pg, "getComputedStyle(document.getElementById('hq')).color") == 'rgb(243, 241, 239)')
         await b.close()
 
+        # the last polish: buttons in reach, messages out of the way, the line unbroken
+        b, pg = await fresh()
+        await pg.set_input_files('#file', H + '/data/books/long.pdf')
+        await pg.wait_for_selector('#rvDlg[open]', timeout=60000)
+        ok('the save button of a long booklet is in reach at once', await ev(pg, "document.getElementById('rvGo').getBoundingClientRect().bottom<=innerHeight&&document.getElementById('rvDlg').scrollHeight>3000"))
+        await pg.evaluate("document.getElementById('rvDlg').close()")
+        await pg.set_input_files('#file', H + '/data/shorter/trio.pdf')
+        await until(pg, "view==='play'&&rec.tracks.length===3")
+        await pg.evaluate("document.getElementById('toast').hidden=true")
+        await pg.click('#loop')
+        await pg.wait_for_timeout(300)
+        ok('the loop message leaves the loop controls free', await ev(pg, "document.getElementById('toast').hidden||document.getElementById('toast').getBoundingClientRect().bottom<=document.getElementById('loopRow').getBoundingClientRect().top"))
+        await pg.click('#loop')
+        ok('and goes when the loop is turned off', await ev(pg, "document.getElementById('toast').hidden"))
+        await pg.click('#seg [data-v=band]')
+        await pg.wait_for_timeout(400)
+        ok('the line runs through a part that rests', await ev(pg, "[...document.querySelectorAll('.fs>i')].map(i=>i.style.maskImage).find(Boolean).split('rgba(0, 0, 0, 0)').length") == 5)
+        await pg.evaluate("rec.tracks.push(...[1,2,3].map(i=>Object.assign({},rec.tracks[1],{name:'Part '+i,song:JSON.parse(JSON.stringify(rec.tracks[1].song))})));refresh(true)")
+        ok('nothing is squashed above a big band', await ev(pg, "[...document.querySelectorAll('#near button')].filter(b=>b.offsetWidth).every(b=>b.scrollWidth<=b.clientWidth+1)"))
+        await pg.click('#menuBtn')
+        await pg.click('#audio')
+        ok('a box starts at its heading', await ev(pg, "document.activeElement.tagName") == 'H2')
+        await b.close()
+
         # writing music
         rules = [subprocess.run(['node', H + '/write/rules.js', str(n), app], capture_output=True, text=True) for n in (1, 2, 3)]
         ok('the rules for writing hold in thousands of made-up edits', all(r.returncode == 0 for r in rules), ' '.join(r.stdout[-300:] + r.stderr[-300:] for r in rules if r.returncode))
