@@ -451,6 +451,32 @@ async def main():
         ok('no sideways scroll', await ev(pg, 'document.documentElement.scrollWidth<=innerWidth'))
         await b.close()
 
+        # the look of things: dark, words under the icons, one way out of a box
+        b, pg = await fresh()
+        await pg.set_input_files('#file', H + '/data/shorter/trio.pdf')
+        await until(pg, "view==='play'&&rec.tracks.length===3")
+        ok('the bar number shows on a phone', await ev(pg, "document.getElementById('barNo').offsetWidth>20&&/^Bar 1of 32$/.test(document.getElementById('barNo').textContent)"))
+        await pg.click('#menuBtn')
+        ok('the menu has three groups', await ev(pg, "[...document.querySelectorAll('#menuDlg h3')].filter(h=>h.offsetHeight).length") == 3)
+        await pg.click('#menuDlg .dx')
+        ok('X closes a box', await ev(pg, "!document.querySelector('dialog[open]')"))
+        await pg.click('#menuBtn')
+        await pg.click('#checkBtn')
+        ok('a page at another pitch is explained', 'the printed F is your G' in await pg.inner_text('#sumT'))
+        await pg.click('#toPlay')
+        await pg.click('#mixBtn')
+        await pg.click('#mixDlg .go1')
+        await pg.click('#mixDlg [data-o=dark]')
+        DK = "[getComputedStyle(document.querySelector('header')).backgroundColor,getComputedStyle(document.getElementById('sheet')).backgroundColor].join()"
+        ok('dark around the music, the music on white', await ev(pg, DK) == 'rgb(31, 28, 26),rgb(255, 255, 255)', await ev(pg, DK))
+        await pg.wait_for_timeout(500)
+        await pg.reload()
+        await until(pg, "document.querySelector('[data-open]')")
+        ok('the dark look is kept', await ev(pg, 'document.documentElement.dataset.theme') == 'dark')
+        await pg.fill('#hq', 'trio')
+        ok('what is typed in Find a song can be read', await ev(pg, "getComputedStyle(document.getElementById('hq')).color") == 'rgb(243, 241, 239)')
+        await b.close()
+
         # writing music
         rules = [subprocess.run(['node', H + '/write/rules.js', str(n), app], capture_output=True, text=True) for n in (1, 2, 3)]
         ok('the rules for writing hold in thousands of made-up edits', all(r.returncode == 0 for r in rules), ' '.join(r.stdout[-300:] + r.stderr[-300:] for r in rules if r.returncode))
