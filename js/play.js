@@ -341,6 +341,7 @@ const setLoop = v =>
     loop.on = v;
     $('loop').setAttribute('aria-pressed', v);
     $('loopRow').hidden = !v;
+    if (!v && !$('toast').dataset.tap) $('toast').hidden = true;
     retime();
     lay = null;
     if (v && (bar < loop.a || bar > loop.b)) tick = range()[0];

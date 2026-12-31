@@ -564,7 +564,10 @@ function paintFull(force) {
     /* the line leaves the fingerings free, so that each number can be read as it is played */
     if (!S.mask) {
       const gaps = V.fing
-        ? S.rows.map(r => [r.y + r.L.ff - 0.35 * s, r.y + r.L.fb + 0.2 * s]).filter(g => g[0] < g[1])
+        ? S.rows
+            .filter(r => r.L.ff) /* a part that rests has no fingerings to leave free */
+            .map(r => [r.y + r.L.ff - 0.35 * s, r.y + r.L.fb + 0.2 * s])
+            .filter(g => g[0] < g[1])
         : [];
       let at = 0;
       const stops = [];

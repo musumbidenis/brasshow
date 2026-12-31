@@ -89,6 +89,12 @@ const toast = (t, ms = 4200, tap, word = 'Open') => {
     });
   }
   $('toast').textContent = t;
+  el.dataset.at = Date.now();
+  /* above the bottom bar, however tall it is by the time the message is seen */
+  const above = () =>
+    el.style.setProperty('--tb', ($('bar').offsetHeight ? $('bar').offsetHeight + 12 : 86) + 'px');
+  above();
+  setTimeout(above);
   /* what a tap does has a button of its own */
   if (tap) {
     const b = document.createElement('button');
@@ -461,6 +467,14 @@ function show(v) {
   if (v === 'home') place.out();
   else place.in();
   if (v !== view && $('toast').dataset.tap && !/new version/.test($('toast').textContent))
+    $('toast').hidden = true;
+  /* what was said about the song on the screen does not follow to the next screen */
+  if (
+    view === 'play' &&
+    v !== 'play' &&
+    Date.now() - ($('toast').dataset.at || 0) > 700 &&
+    !$('toast').dataset.tap
+  )
     $('toast').hidden = true;
   view = v;
   $('home').hidden = v !== 'home';

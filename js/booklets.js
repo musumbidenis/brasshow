@@ -252,12 +252,17 @@ function drawReview() {
   $('rvL').innerHTML = S.map((s, i) => {
     const o = RV.open === i,
       nm = esc(called(s, i));
-    return `<li data-i="${i}"${s.on ? '' : ' class="off"'}><div class="hd1"><label class="ck"><input type="checkbox" data-a="on"${s.on ? ' checked' : ''} aria-label="Keep ${nm}"></label><button class="nm1" data-a="open" aria-expanded="${o}"><span>${s.no ? esc(s.no) + '. ' : ''}${nm}</span><small>page ${s.p + 1}</small>${ARROW}</button></div>${o ? '' : `<canvas data-l="0" role="img" aria-label="First line of ${nm}"></canvas>`}${o ? `<div class="xt1"><div class="two"><div class="row" style="margin:0"><label for="rvNo">Number</label><input type="text" id="rvNo" data-a="no" maxlength="6" value="${esc(s.no || '')}"></div><div class="row" style="margin:0"><label for="rvTi">Title</label><input type="text" id="rvTi" data-a="title" maxlength="120" value="${esc(s.title)}" placeholder="${nm}"></div></div>${RV.O.many ? '' : `<div class="row" style="margin:0"><label for="rvOwn">Instrument for this song</label><select id="rvOwn" data-a="inst">${instList('Same as the booklet')}</select></div>`}${i ? `<div class="pre"><button data-a="join">Join with the song before</button></div>` : ''}<div class="cut">${s.sys.map((_, l) => `${l ? `<button data-a="cut" data-l="${l}">Start a new song at this line</button>` : ''}<canvas data-l="${l}" role="img" aria-label="Line ${l + 1} of ${nm}"></canvas>`).join('')}</div></div>` : ''}</li>`;
+    return `<li data-i="${i}"${s.on ? '' : ' class="off"'}><div class="hd1"><label class="ck"><input type="checkbox" data-a="on"${s.on ? ' checked' : ''} aria-label="Keep ${nm}"></label><button class="nm1" data-a="open" aria-expanded="${o}"><span>${s.no ? esc(s.no) + '. ' : ''}${nm}</span><small>page ${s.p + 1}</small>${ARROW}</button></div>${o ? '' : `<canvas data-l="0"${roomFor(s.sys[0])} role="img" aria-label="First line of ${nm}"></canvas>`}${o ? `<div class="xt1"><div class="two"><div class="row" style="margin:0"><label for="rvNo">Number</label><input type="text" id="rvNo" data-a="no" maxlength="6" value="${esc(s.no || '')}"></div><div class="row" style="margin:0"><label for="rvTi">Title</label><input type="text" id="rvTi" data-a="title" maxlength="120" value="${esc(s.title)}" placeholder="${nm}"></div></div>${RV.O.many ? '' : `<div class="row" style="margin:0"><label for="rvOwn">Instrument for this song</label><select id="rvOwn" data-a="inst">${instList('Same as the booklet')}</select></div>`}${i ? `<div class="pre"><button data-a="join">Join with the song before</button></div>` : ''}<div class="cut">${s.sys.map((_, l) => `${l ? `<button data-a="cut" data-l="${l}">Start a new song at this line</button>` : ''}<canvas data-l="${l}" role="img" aria-label="Line ${l + 1} of ${nm}"></canvas>`).join('')}</div></div>` : ''}</li>`;
   }).join('');
   if (RV.open >= 0 && $('rvOwn')) $('rvOwn').value = S[RV.open].inst;
   pictures();
 }
 /* small pictures of the lines, drawn as they come into view; the last few pages are kept */
+/* the picture of a line gets its room before it is drawn, so that the list does not jump */
+const roomFor = y =>
+  y
+    ? ` width="${Math.round(y.x1 - Math.max(0, y.x0 - y.S * 3) + y.S)}" height="${Math.round(y.bot - y.top + y.S * 6.8)}"`
+    : '';
 let rvIO = null,
   rvQ = Promise.resolve();
 async function pageOf(R, p) {
