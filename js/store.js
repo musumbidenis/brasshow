@@ -79,7 +79,7 @@ const defaults = s => ({
   oct: 'auto',
   pct: 100,
 });
-const toast = (t, ms = 4200, tap) => {
+const toast = (t, ms = 4200, tap, word = 'Open') => {
   /* shown just above the play bar, and in front of any open box */
   const el = $('toast');
   if (el.showPopover) {
@@ -89,6 +89,12 @@ const toast = (t, ms = 4200, tap) => {
     });
   }
   $('toast').textContent = t;
+  /* what a tap does has a button of its own */
+  if (tap) {
+    const b = document.createElement('button');
+    b.textContent = word;
+    $('toast').append(b);
+  }
   $('toast').onclick = tap || null;
   if (tap) $('toast').dataset.tap = 1;
   else delete $('toast').dataset.tap;
@@ -123,6 +129,7 @@ const V = Object.assign(
     fing: 1,
     names: 0,
     color: 0,
+    dark: 0,
     empty: 1,
     repeats: 0,
     num: 'line',

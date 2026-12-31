@@ -1,6 +1,6 @@
 /* The page: opening files, checking and correcting notes, playing, saving. */
 /* While a new version arrives, a saved page can meet newer code. Fetch the matching page, quietly, a few times at most */
-const PAGE = '30m';
+const PAGE = '30n';
 if (document.documentElement.dataset.v !== PAGE || typeof Reports === 'undefined') {
   let n = 0;
   try {

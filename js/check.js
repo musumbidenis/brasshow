@@ -18,6 +18,14 @@ function drawCheck() {
     ),
     nN = song.bars.reduce((t, b) => t + b.notes.filter(n => !n.r).length, 0),
     fg = song.bars.reduce((t, b) => t + b.notes.filter(n => !n.r && n.fg === null).length, 0);
+  /* a page at concert pitch: the notes here stand as printed, the fingerings are those of the player's part */
+  const vv = perc() ? [] : Music.view(song, set).bars,
+    vi = vv.findIndex(b => b.vD % 12 && b.notes.some(n => !n.r)),
+    vb = vv[vi],
+    vj = vb && vb.notes.findIndex(n => !n.r),
+    pitch = vb
+      ? ` This page is printed at another pitch than your part: the printed ${Music.nameOf(song.bars[vi].notes[vj])} is your ${Music.nameOf(vb.notes[vj])}. The fingerings are right for your part.`
+      : '';
   $('sumT').textContent =
     `${nN} notes${nM ? ` and ${nM} markings` : ''} in ${song.bars.length} bars. ` +
     (bad.length
@@ -30,7 +38,8 @@ function drawCheck() {
     (unsure().length
       ? `${many(unsure().length, 'note')} with a ring ${unsure().length === 1 ? 'was' : 'were'} hard to read. `
       : '') +
-    (fg ? `${fg} ${fg === 1 ? 'note is' : 'notes are'} outside this instrument's range.` : '');
+    (fg ? `${fg} ${fg === 1 ? 'note is' : 'notes are'} outside this instrument's range.` : '') +
+    pitch;
   $('sumK').hidden = !(song.sys.length && onPaper(file()));
   $('nextBad').hidden = !toCheck().length;
   $('undo').hidden = !undo.length;

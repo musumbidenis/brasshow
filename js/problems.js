@@ -437,10 +437,15 @@ $('saForm').onsubmit = async e => {
     () => pics,
   );
   $('saDlg').close();
-  toast('Report saved. Tap here to see and send it.', 7000, () => {
-    $('toast').hidden = true;
-    openReports();
-  });
+  toast(
+    'Report saved.',
+    7000,
+    () => {
+      $('toast').hidden = true;
+      openReports();
+    },
+    'See and send',
+  );
 };
 Reports.screen = screenPic;
 let urls = [];

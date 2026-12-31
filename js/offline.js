@@ -40,7 +40,7 @@ if (
             !document.querySelector('dialog[open]')
           )
             location.reload();
-          else toast('A new version is ready. Tap here to use it.', 3600000, () => location.reload());
+          else toast('A new version is ready.', 3600000, () => location.reload(), 'Use it');
         }
         if (e.data === 'ready') off.textContent = 'Ready to use without internet.';
         if (e.data === 'partial')

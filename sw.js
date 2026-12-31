@@ -4,6 +4,7 @@ const CORE = 'bpa-core-1',
   KEEP = 'bpa-keep-2';
 const FILES = [
   './',
+  'js/look.js',
   'js/start.js',
   'js/store.js',
   'js/score.js',

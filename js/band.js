@@ -297,6 +297,10 @@ function panel() {
   $('szUp').disabled = V.zoom >= 180;
 }
 Sound.options({ master: 1, click: 1, delay: null });
+const look = () => {
+  if (V.dark) document.documentElement.dataset.theme = 'dark';
+  else delete document.documentElement.dataset.theme;
+};
 function option(e) {
   const x = e.target.closest('[data-o]');
   if (!x) return;
@@ -317,7 +321,8 @@ function option(e) {
     refresh(true);
     loop.b = Math.min(3, clockBars().length - 1);
     $('loopB').value = loop.b;
-  } else if (!/^(count|follow)$/.test(k)) redraw();
+  } else if (k === 'dark') look();
+  else if (!/^(count|follow)$/.test(k)) redraw();
   panel();
 }
 $('mixDlg').addEventListener('input', e => {

@@ -211,7 +211,7 @@ function fillNear() {
   $('partsN').textContent = n === N ? 'all' : `${n} of ${N}`;
   $('partsBtn').setAttribute('aria-label', `Parts ${$('partsN').textContent}`);
   $('nearAll').hidden = !(slim() && lines().length > 3);
-  $('nearAll').textContent = V.allp ? 'Fewer lines' : 'Show all lines';
+  $('nearAll').textContent = V.allp ? 'Fewer lines' : 'All lines';
   $('nearRow').hidden = !few();
   if (few()) {
     const o = lines().filter(i => i !== rec.cur),
@@ -684,8 +684,14 @@ function paint(force) {
   if (!side() && !$('pin').hidden) $('pin').hidden = true;
   const spb = playing ? tick + 0.07 / spt() : tick;
   if (document.activeElement !== $('prog') || playing) $('prog').value = tick;
-  const bn = `${barAt(tick) + 1}/${clockBars().length}`;
-  if ($('barNo').textContent !== bn) $('barNo').textContent = bn;
+  /* the number printed on the music, so that the band can say "from bar 17" */
+  const no = i => (play().bars[i] || {}).no ?? i + 1,
+    bn = no(barAt(tick)),
+    of = no(clockBars().length - 1);
+  if ($('barNo').dataset.n !== bn + '/' + of) {
+    $('barNo').dataset.n = bn + '/' + of;
+    $('barNo').innerHTML = `<span class="vh">Bar </span>${bn}<small>of ${of}</small>`;
+  }
   const pc = (tick / Math.max(1, TL.total)) * 100;
   $('prog').style.setProperty('--p', pc + '%');
   if (tab !== 'my') playTiles(spb);

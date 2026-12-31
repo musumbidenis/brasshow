@@ -141,17 +141,22 @@ function shUndo(text) {
     was = all.map(s => ({ bars: s.bars, long: s.long })),
     id = rec.id;
   return () =>
-    toast(text + ' Tap here to undo.', 9000, () => {
-      $('toast').hidden = true;
-      if (rec.id !== id) return;
-      stop();
-      all.forEach((s, i) => {
-        s.bars = was[i].bars;
-        if (was[i].long) s.long = was[i].long;
-        else delete s.long;
-      });
-      shDone();
-    });
+    toast(
+      text,
+      9000,
+      () => {
+        $('toast').hidden = true;
+        if (rec.id !== id) return;
+        stop();
+        all.forEach((s, i) => {
+          s.bars = was[i].bars;
+          if (was[i].long) s.long = was[i].long;
+          else delete s.long;
+        });
+        shDone();
+      },
+      'Undo',
+    );
 }
 $('shOk').onclick = () => {
   const all = everySong(),

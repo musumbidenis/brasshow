@@ -415,11 +415,16 @@ const notice = (skipped, bad = [], r = rec) => {
     );
   const nC = view === 'play' ? toCheck().length : 0;
   if (nC && !M.length)
-    return toast(`${many(nC, 'place')} to check. Tap here to look.`, 9000, () => {
-      $('toast').hidden = true;
-      show('check');
-      $('nextBad').click();
-    });
+    return toast(
+      `${many(nC, 'place')} to check.`,
+      9000,
+      () => {
+        $('toast').hidden = true;
+        show('check');
+        $('nextBad').click();
+      },
+      'Look',
+    );
   if (M.length) toast(M.join(' '), o.length || bad.length ? 9000 : 5000);
 };
 const odd = () => (con ? rec.tracks.filter(t => t.song.bars.length !== con.N).map(trackName) : []);
@@ -644,10 +649,15 @@ async function readAll(list, add, whole, seat) {
       else notice(skipped, badF);
       /* no titles were found, so it was read as one song. The player knows better if it is not */
       if (maybe && $('toast').hidden)
-        toast('Read as one song. If it is a booklet, tap here to divide it.', 9000, () => {
-          stop();
-          maybe();
-        });
+        toast(
+          'Read as one song. Is it a booklet?',
+          9000,
+          () => {
+            stop();
+            maybe();
+          },
+          'Divide it',
+        );
     };
     if (add || here()) {
       PR.done();
