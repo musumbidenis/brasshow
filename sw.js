@@ -23,6 +23,8 @@ const FILES = [
   'js/write.js',
   'js/musicxml.js',
   'compose.js',
+  'shorten.js',
+  'js/shorter.js',
   'js/home.js',
   'js/offline.js',
   'audio.js',

@@ -119,7 +119,7 @@ function drawGroup(k) {
   const as = perc() ? Object.assign({}, song, { perc: 1 }) : song;
   if (!g.rows || g.w !== w) {
     g.F = y ? rowsOf(g, w) : null;
-    g.rows = g.F ? g.F.map(r => r.ix) : Engrave.pack(song, w / s, a, z, w < 520 ? 2 : 4);
+    g.rows = g.F ? g.F.map(r => r.ix) : Engrave.pack(song, w / s, a, z, w < 520 ? 2 : 4, true);
     el.innerHTML = g.rows
       .map((ix, q) =>
         g.F
@@ -133,7 +133,7 @@ function drawGroup(k) {
   g.L = g.rows.map((ix, q) =>
     g.F
       ? Engrave.line(as, ix, g.F[q].w, g.F[q].s, { follow: g.F[q].follow })
-      : Engrave.line(as, ix, w, s, { last: q === g.rows.length - 1 }),
+      : Engrave.line(as, ix, w, s, { last: q === g.rows.length - 1, plain: 1 }),
   );
   [...el.children].forEach((D, q) => {
     const L = g.L[q],

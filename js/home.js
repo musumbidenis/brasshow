@@ -158,7 +158,8 @@ function menuFor(where) {
   $('voicesBtn').hidden = home || !rec.voices;
   $('shareBtn').hidden = home || rec.id === 'demo';
   /* a piece written here has no printed page to compare with */
-  $('checkBtn').hidden = home || !!rec.made;
+  $('checkBtn').hidden = home || !!rec.made || isShort();
+  $('shBtn').textContent = !home && isShort() ? 'Show the original' : 'Make shorter';
   if (home) {
     $('backBtn').hidden = !shelf.length;
     $('inst2').hidden = !canInstall();

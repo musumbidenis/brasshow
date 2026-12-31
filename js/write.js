@@ -74,6 +74,7 @@ function closeWrite() {
     n++;
   if (n) all.forEach(s => s.bars.splice(N - n, n));
   all.forEach(s => s.bars.forEach(b => delete b.au));
+  all.forEach(Shorten.number);
   rec.tracks.forEach(t => {
     if ('octWas' in t) t.set.oct = t.octWas;
     delete t.octWas;
@@ -614,8 +615,8 @@ function drawWrite(see) {
   wV = Music.view(song, set);
   if (drums()) wV = Object.assign({}, song, { perc: 1 });
   const { w, s } = wSize(),
-    L = Engrave.pack(wV, w / s, 0, wV.bars.length, w < 520 ? 3 : 6),
-    look = Object.assign(LOOK(), { color: 0 }),
+    L = Engrave.pack(wV, w / s, 0, wV.bars.length, w < 520 ? 3 : 6, true),
+    look = Object.assign(LOOK(), { color: 0, plain: 1 }),
     old = wL && wL.w === w && wL.s === s ? wL.rows : [],
     box = $('wLines');
   pull.hidden = true;

@@ -22,6 +22,7 @@ const hasPages = every =>
   !rec.voices &&
   /* a score that was changed in the editor no longer matches its paper */
   !rec.orig &&
+  !isShort() &&
   (every ? rec.tracks : [tr()]).every(t => {
     const f = rec.files && rec.files[t.file];
     return f && f.pdf && !f.scanned && t.song.sys.length;

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="30l">
+<html lang="en" data-v="30m">
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#ffffff"><title>NoteBook</title>
@@ -298,6 +298,10 @@ dialog .wide{position:sticky;bottom:-20px;background:var(--paper);padding:10px 0
 
 dialog h2:focus{outline:none}#rvDlg .wide button{padding:4px 12px;line-height:1.2}#rvSb{margin:-8px auto 8px 0}
 dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-height:94dvh}dialog.tall[open]{display:flex;flex-direction:column}dialog.tall>*{flex:none}dialog.tall>.wide{margin-top:auto}
+.seg2{display:grid;grid-template-columns:1fr 1fr;background:var(--quiet);border-radius:12px;padding:3px}.seg2 button{min-height:42px;font-weight:600}.seg2 [aria-pressed=true]{background:var(--paper);box-shadow:0 1px 3px #0003}
+#shDlg #shN{margin:10px 2px}#shN b{display:block;color:var(--ink);font-size:17px}#shDlg #shM{flex:1 1 0;min-height:130px;overflow:auto;border-block:1px solid var(--line);margin:0 -20px;padding:6px 16px 14px}#shM .mus{margin-top:8px}
+#shM .t0{stroke:none;fill:#fde0e0}#shM .t1{stroke:none;fill:#ffedc2}#shM .t2{stroke:none;fill:#d9ebfa}
+#shL{max-height:32vh;overflow:auto;margin:0 -4px}#shL label{display:flex;gap:11px;align-items:center;min-height:50px;padding:4px;border-bottom:1px solid var(--quiet);cursor:pointer}#shL input{width:22px;height:22px;accent-color:var(--accent);flex:none;margin:0}#shL i{width:14px;height:26px;border-radius:4px;flex:none}#shL b{display:block;font-size:15px;line-height:1.25;font-weight:600}#shL small{display:block;font-size:14px;line-height:1.25;color:var(--soft)}#shDlg #shW{margin:9px 0 4px;font-size:14px;line-height:1.35}
 .row input,.find input,.add1 input,#rvL input[type=text]{height:46px;width:100%;border:1.500px solid #8a847e;border-radius:10px;padding:0 12px;background:#fff;color:var(--ink);font-size:16px}p.warn{color:var(--red);font-weight:600}
 #rvL,#bkL{list-style:none;margin:0 0 14px;padding:0}#rvL li{border-top:1px solid var(--line);padding:6px 0 10px}#rvL .hd1{display:flex;align-items:center}#rvL .ck{width:44px;height:48px;display:grid;place-items:center;flex:none;cursor:pointer}#rvL .ck input{width:24px;height:24px;accent-color:var(--accent-ink)}#rvL .nm1{flex:1;text-align:left;padding:4px 6px;font-weight:600;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;line-height:1.25}#rvL .nm1 span{flex:1}#rvL .nm1 small{color:var(--soft);font-weight:400;font-size:14px;white-space:nowrap}#rvL .nm1 svg{flex:none;color:var(--soft)}#rvL [aria-expanded=true] svg{transform:rotate(180deg)}#rvL .off{opacity:.5}
 #rvL canvas{width:calc(100% - 44px);margin-left:44px;display:block;background:#fff;min-height:36px}#rvL .xt1{margin:8px 0 4px 44px;display:grid;gap:8px}.two{display:grid;grid-template-columns:84px 1fr;gap:10px}#rvL .xt1 select{height:46px;border:1.500px solid #8a847e;border-radius:10px;padding:0 10px;background:#fff;width:100%}#rvL .xt1 .pre{margin:0}#rvL .cut canvas{width:100%;margin:0}#rvL .cut button{width:100%;min-height:44px;border:1.500px dashed #8a847e;font-weight:600;font-size:14.500px;margin:6px 0}
@@ -363,7 +367,8 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
     <h2>While playing</h2><label>Scrolling<select data-o="follow"><option value="top">Keep near the top</option><option value="need">Only when needed</option><option value="middle">Keep in the middle</option><option value="off">Never scroll</option></select></label>
     <button id="big" class="lk">Full screen</button>
   </div></dialog>
-<dialog id="menuDlg" class="low" aria-labelledby="mnH"><h2 id="mnH" tabindex="-1" autofocus>More</h2><div class="menu"><button id="editBtn" class="ofS">Edit the music</button><button id="checkBtn" class="ofS">Check the notes<b id="badM" hidden></b></button><button id="namesBtn" class="ofS">Change the title and names</button><button id="voicesBtn" hidden>Who plays which voice</button><button id="setupBtn" class="ofS">Instrument, clef and tempo</button><button id="addP" class="ofS">Add another part to this song</button><button id="audio" class="ofS">Save as audio (MP3)</button><button id="xmlBtn" class="ofS">Save as MusicXML</button><button id="shareBtn">Send this song to another player</button><button id="pkNew" class="ofH">Make a pocket booklet</button><button id="backBtn" class="ofH">Back up all my music</button><button id="inst2" class="ofH" hidden>Add to the home screen</button><button id="repBtn">Report a problem<span id="repN"></span></button><button id="abBtn" class="ofH">About</button></div><p id="offT" class="ofH" hidden></p><div class="end"><button data-close>Close</button></div></dialog>
+<dialog id="shDlg" class="tall" aria-labelledby="shH"><h2 id="shH" tabindex="-1" autofocus>Make shorter</h2><div class="seg2" role="group" aria-label="Which score"><button id="shO" aria-pressed="false">Original</button><button id="shS" aria-pressed="true">Shorter</button></div><p id="shN" aria-live="polite"><b></b><span></span></p><div id="shM" tabindex="0" role="img" aria-label="The score, with the repeated music coloured"></div><div id="shL"></div><p id="shW" hidden></p><div class="end wide"><button data-close>Cancel</button><button id="shOk" class="main">Keep shorter</button></div></dialog>
+<dialog id="menuDlg" class="low" aria-labelledby="mnH"><h2 id="mnH" tabindex="-1" autofocus>More</h2><div class="menu"><button id="editBtn" class="ofS">Edit the music</button><button id="shBtn" class="ofS">Make shorter</button><button id="checkBtn" class="ofS">Check the notes<b id="badM" hidden></b></button><button id="namesBtn" class="ofS">Change the title and names</button><button id="voicesBtn" hidden>Who plays which voice</button><button id="setupBtn" class="ofS">Instrument, clef and tempo</button><button id="addP" class="ofS">Add another part to this song</button><button id="audio" class="ofS">Save as audio (MP3)</button><button id="xmlBtn" class="ofS">Save as MusicXML</button><button id="shareBtn">Send this song to another player</button><button id="pkNew" class="ofH">Make a pocket booklet</button><button id="backBtn" class="ofH">Back up all my music</button><button id="inst2" class="ofH" hidden>Add to the home screen</button><button id="repBtn">Report a problem<span id="repN"></span></button><button id="abBtn" class="ofH">About</button></div><p id="offT" class="ofH" hidden></p><div class="end"><button data-close>Close</button></div></dialog>
 <dialog id="nmDlg"><h2>Title and names</h2><form id="nmForm"><div class="row"><label for="nmTitle">Title</label><input id="nmTitle" type="text" maxlength="120" autocomplete="off"></div>
   <b id="nmB">Parts</b><ul id="nmL"></ul><div class="end wide"><button type="button" data-close>Cancel</button><button class="main">Save</button></div></form></dialog>
 <dialog id="audDlg"><h2>Save as audio</h2><div class="op">
@@ -457,6 +462,7 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
 <script src="music.js"></script>
 <script src="engrave.js"></script>
 <script src="compose.js"></script>
+<script src="shorten.js"></script>
 <script src="instruments.js"></script>
 <script src="audio.js"></script>
 <script src="reports.js"></script>
@@ -478,6 +484,7 @@ dialog.tall{width:min(620px,calc(100vw - 16px));height:min(940px,94dvh);max-heig
 <script src="js/wait.js"></script>
 <script src="js/home.js"></script>
 <script src="js/write.js"></script>
+<script src="js/shorter.js"></script>
 <script src="js/musicxml.js"></script>
 <script src="js/offline.js"></script>
 </body>

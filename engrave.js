@@ -39,7 +39,42 @@
     if (newTime) w += 2.4 + (b.time[0] > 9 ? 1.2 : 0);
     return w;
   }
-  const fw = n => (n.mr ? 9 : n.full ? 4 : wide(n));
+  /* a bar marked as the same as the one before it. The sign is drawn only while that is still true */
+  const SAME = 'r b dots t d full s o a tie h art dotted trill ferm breath ss se hp hpe hpt style tmp'.split(
+      ' ',
+    ),
+    isSame = (song, i) => {
+      const b = song.bars[i],
+        p = song.bars[i - 1];
+      return !!(
+        b.same &&
+        p &&
+        !p.re &&
+        !b.rs &&
+        !b.volta === !p.volta &&
+        b.key === p.key &&
+        b.clef === p.clef &&
+        b.time.join() === p.time.join() &&
+        b.notes.length === p.notes.length &&
+        b.notes.some(n => !n.r) &&
+        b.notes.every(
+          (n, j) =>
+            SAME.every(k => String(n[k] || '') === String(p.notes[j][k] || '')) &&
+            (!n.dyn || n.dyn === p.notes[j].dyn),
+        )
+      );
+    },
+    /* the bars as they are drawn: the sign stands in place of the notes. A line starts with real notes (bar `at`), so that
+       the player never has to look back for them */
+    signed = (song, at) =>
+      song.bars.some(b => b.same)
+        ? song.bars.map((b, i) =>
+            i !== at && isSame(song, i)
+              ? Object.assign({}, b, { notes: [{ r: 1, full: 1, b: 1, dots: 0, sm: 1 }], all: b.notes })
+              : b,
+          )
+        : song.bars;
+  const fw = n => (n.mr ? 9 : n.sm ? 3.6 : n.full ? 4 : wide(n));
   const barW = b =>
     1.5 +
     (b.rs ? 1 : 0) +
@@ -73,19 +108,19 @@
     }
     return X;
   }
-  function pack(song, width, from = 0, to = song.bars.length, max = 99) {
-    const L = [];
+  function pack(song, width, from = 0, to = song.bars.length, max = 99, plain) {
+    const L = [],
+      B = plain ? song.bars : signed(song);
     let c = null,
       w = 0;
     for (let i = from; i < to; i++) {
-      const b = song.bars[i],
+      const b = B[i],
         h = chg(song, i);
       const a = barW(b) + headW(b, false, h.t, h.k);
       if (!c || w + a > width || c.length >= max) {
         c = [];
         L.push(c);
-        w = headW(b, true, h.t, h.k);
-        if (1) w += barW(b);
+        w = headW(b, true, h.t, h.k) + barW(song.bars[i]);
       } else w += a;
       c.push(i);
     }
@@ -96,24 +131,31 @@
     const w = [],
       pts = [],
       hd = [];
-    const N = lens.length;
+    const N = lens.length,
+      D = songs.map(signed);
     for (let i = 0; i < N; i++) {
       const S = new Set([0]);
       const B = songs.map(s => s.bars[i]).filter(Boolean);
       const L = lens[i];
       const ev = [];
-      B.forEach(b => {
-        let t = 0;
-        b.notes.forEach(n => {
-          const d = n.full ? L : M.len(n);
-          if (t < L - 0.01) {
-            const a = Math.round(t * 100) / 100;
-            S.add(a);
-            ev.push([a, Math.min(L, t + d), n.full ? 3.4 : n.r ? wide(n) * 0.85 : wide(n)]);
-          }
-          t += d;
+      const Q = D.map(b => b[i]).filter(Boolean),
+        sm = b => b.notes.some(n => n.sm),
+        /* the sign needs little room, but only when no other part has notes here */
+        small = Q.some(sm) && Q.every(b => sm(b) || b.notes.every(n => n.r));
+      if (small) ev.push([0, L, 3.6]);
+      else
+        B.forEach(b => {
+          let t = 0;
+          b.notes.forEach(n => {
+            const d = n.full ? L : M.len(n);
+            if (t < L - 0.01) {
+              const a = Math.round(t * 100) / 100;
+              S.add(a);
+              ev.push([a, Math.min(L, t + d), n.full ? 3.4 : n.r ? wide(n) * 0.85 : wide(n)]);
+            }
+            t += d;
+          });
         });
-      });
       const T = [...S].sort((a, b) => a - b);
       T.push(L);
       const g = T.slice(1).map((t, k) => 1.2 + 0.45 * Math.log2(1 + (t - T[k]) / 6));
@@ -187,7 +229,7 @@
       boxes = {},
       oct = o.oct || 0;
     const cl = b => (o.clef ? o.clef(b) : b.clef);
-    const B = song.bars;
+    const B = o.plain || FO ? song.bars : signed(song, o.grid ? -1 : idx[0]);
     const W = width / s;
     const GR = o.grid,
       BW = i => (GR ? GR.w[i] : barW(B[i])),
@@ -377,7 +419,14 @@
         }
         const g = { x0: nx, w, n, i, j };
         const ac = n.acc !== undefined && !n.r ? 1 : 0;
-        if (n.mr) {
+        if (n.sm) {
+          const m = x + bw / 2;
+          out.push(['p', [m - 1.25 * s, Y(2), m - 0.55 * s, Y(2), m + 1.25 * s, Y(6), m + 0.55 * s, Y(6)]]);
+          G('dot', m - 1.15 * s, Y(5));
+          G('dot', m + 0.75 * s, Y(3));
+          g.cx = m;
+          g.r = 1;
+        } else if (n.mr) {
           const a = x + 1.2 * s,
             z = x + bw - 1.2 * s,
             m = (a + z) / 2,
@@ -451,6 +500,15 @@
         hits.push({ i, j, x0: n.full ? x : nx - 0.3 * s, x1: n.full ? x + bw : nx + w - 0.3 * s, cx: g.cx });
         nx += w;
       });
+      /* the notes the sign stands for still have a place, for the line that moves along while they are played */
+      if (b.all) {
+        const L = b.all.reduce((t, n) => t + M.noteLen(b, n), 0) || 1;
+        let t = 0;
+        b.all.forEach((n, j) => {
+          at[i + ':' + j] = { x0: x, w: bw, n: b.notes[0], i, j, r: 1, cx: nx0 + (room * t) / L };
+          t += M.noteLen(b, n);
+        });
+      }
       // beams: notes shorter than a quarter inside the same beat
       const beat = b.time[1] === 8 && b.time[0] % 3 === 0 ? 36 : 24,
         gr = [];
@@ -560,21 +618,23 @@
         } else tr = [];
       });
       if (b.volta) {
-        const vy = vTop();
+        const vy = vTop(),
+          /* on a new line the bracket starts after the clef, clear of the bar number */
+          vx = k ? bx : x - 0.4 * s;
         const on = B[i + 1] && B[i + 1].volta === b.volta && !b.re && idx.includes(i + 1);
         Ln(
-          B[i - 1] && B[i - 1].volta === b.volta && !B[i - 1].re && k ? bx : bx + 0.2 * s,
+          B[i - 1] && B[i - 1].volta === b.volta && !B[i - 1].re && k ? bx : vx + 0.2 * s,
           vy,
           x + bw - (on ? 0 : 0.3 * s),
           vy,
           0.1,
         );
         if (!B[i - 1] || B[i - 1].volta !== b.volta) {
-          Ln(bx + 0.2 * s, vy, bx + 0.2 * s, vy + 1.3 * s, 0.1);
+          Ln(vx + 0.2 * s, vy, vx + 0.2 * s, vy + 1.3 * s, 0.1);
           out.push([
             't',
             M.endName(b),
-            bx + (0.5 + M.endName(b).length * 0.36) * s,
+            vx + (0.5 + M.endName(b).length * 0.36) * s,
             vy + 1.35 * s,
             1.4 * s,
             '',
@@ -904,7 +964,7 @@
   /* line breaks chosen together, so that no line is crowded and no line is loose */
   const breaks = (song, W, max = 8) => {
     const N = song.bars.length,
-      w = song.bars.map(barW),
+      w = signed(song).map(barW),
       best = [0],
       from = [0];
     for (let j = 1; j <= N; j++) {
@@ -915,7 +975,7 @@
           h1 = i + 1 < j ? chg(song, i + 1) : null;
         t += w[i];
         if (h1) t += headW(song.bars[i + 1], false, h1.t, h1.k);
-        const r = (t + headW(song.bars[i], true, h.t, h.k)) / W;
+        const r = (t - w[i] + barW(song.bars[i]) + headW(song.bars[i], true, h.t, h.k)) / W;
         if (r > 1.03 && j - i > 1) break;
         const c =
           best[i] +
@@ -959,5 +1019,5 @@
         .join(''),
     };
   };
-  root.Engrave = { gather, breaks, pack, line, svg, body, grid, glyph, heads, front };
+  root.Engrave = { isSame, gather, breaks, pack, line, svg, body, grid, glyph, heads, front };
 })(window);

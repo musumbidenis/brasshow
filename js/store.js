@@ -319,8 +319,8 @@ function retime() {
         bars: q
           .filter(i => o.bars[i])
           .map(i => {
-            const c = Object.assign({}, o.bars[i], { no: i + 1 });
-            for (const k of ['rs', 're', 'volta', 'segno', 'coda', 'tocoda', 'fine', 'jump', 'al'])
+            const c = Object.assign({}, o.bars[i], { no: o.bars[i].no ?? i + 1 });
+            for (const k of ['same', 'rs', 're', 'volta', 'segno', 'coda', 'tocoda', 'fine', 'jump', 'al'])
               delete c[k];
             return c;
           }),
