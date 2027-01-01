@@ -8,14 +8,14 @@ srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Q,director
 def ok(what,x): print('ok  ' if x else 'BAD ',what); bad.extend([] if x else [what])
 async def main():
     async with async_playwright() as p:
-        b=await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']); c=await b.new_context(viewport=dict(width=390,height=780),service_workers='block'); pg=await c.new_page(); pg.on('pageerror',lambda e:ok('page error: '+str(e)[:200],False))
+        b=await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']); c=await b.new_context(viewport=dict(width=390,height=780),service_workers='block'); await c.add_init_script("localStorage.setItem('bpa-asked',1)"); pg=await c.new_page(); pg.on('pageerror',lambda e:ok('page error: '+str(e)[:200],False))
         async def r(route):
             u=route.request.url
             if 'pdf.js/3.11.174/' in u: await route.fulfill(path=N+'pdfjs-dist/build/'+u.split('/')[-1].split('?')[0],headers={'access-control-allow-origin':'*','content-type':'text/javascript'})
             elif 'pdf-lib' in u: await route.fulfill(path=N+'pdf-lib/dist/pdf-lib.min.js')
             elif u.startswith(U[:16]): await route.continue_()
             else: await route.abort()
-        await c.route('**/*',r); await pg.goto(U); await pg.wait_for_timeout(1200); ok('starts with the example tune',await pg.evaluate("title.textContent")=='Jingle Bells'); ok('note name alone',await pg.evaluate("nn.textContent==='G'&&nf.textContent===''"))
+        await c.route('**/*',r); await pg.goto(U); await pg.wait_for_timeout(1200); ok('starts with the example tune',await pg.evaluate("title.textContent")=='Jingle Bells'); await pg.click('[data-open=demo]'); await pg.wait_for_timeout(400); ok('note name alone',await pg.evaluate("nn.textContent==='A'&&nf.textContent===''"))
         async def opened(f,name,secs=60):
             await pg.set_input_files('#file',f)
             for _ in range(secs*10):

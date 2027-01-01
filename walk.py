@@ -53,9 +53,11 @@ def truth(k):
 
 async def main():
     async with async_playwright() as p:
-        async def fresh(w=390, h=780, args=(), mic=False):
+        async def fresh(w=390, h=780, args=(), mic=False, init="localStorage.setItem('bpa-asked',1)"):
             b = await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required', *args])
             c = await b.new_context(viewport=dict(width=w, height=h), service_workers='block', accept_downloads=True)
+            if init:
+                await c.add_init_script(init)
             pg = await c.new_page()
             if mic:
                 await c.grant_permissions(['microphone'])
@@ -105,6 +107,58 @@ async def main():
         await pg.click('#openBtn')
         ok('add: a photo or a file', await pg.is_visible('#drop'))
         await close(pg)
+        b0, pg0 = b, pg
+
+        # a newcomer: the question is asked once, and the example is in the clef of the answer
+        b, pg = await fresh(init='')
+        await pg.click('[data-open=demo]')
+        ok('asks what you play', await pg.is_visible('#instDlg') and await pg.inner_text('#inH') == 'What do you play?')
+        await pg.click('#inL [data-i=trumpet]')
+        ok('the example fits a cornet', await until(pg, "view==='play'&&set.inst==='trumpet'&&song.bars[0].clef==='G'", 5))
+        await pg.click('#go')
+        ok('the count-in is seen', await until(pg, "!$('cnt').hidden&&$('cnt').textContent==='2'", 5))
+        ok('and goes when the music starts', await until(pg, "$('cnt').hidden&&playing&&tick>0", 8))
+        await pg.click('#barNo')
+        await pg.fill('#goN', '99')
+        await pg.keyboard.press('Enter')
+        ok('a bar that is not there is not accepted', await pg.is_visible('#goDlg'))
+        await pg.fill('#goN', '12')
+        await pg.keyboard.press('Enter')
+        ok('goes to bar 12', await ev(pg, "!$('goDlg').open&&barAt(tick)===11"))
+        await pg.click('#full1')
+        ok('full screen for one part: only the music', not await pg.is_visible('header') and not await pg.is_visible('#stage') and await pg.is_visible('#fullX'))
+        await pg.click('#fullX')
+        await pg.click('#toHome')
+        await pg.click('[data-open=demo]')
+        ok('does not ask twice', not await pg.is_visible('#instDlg'))
+        await b.close()
+
+        # before the app is ready there is no dead player on the screen
+        b, pg = await fresh()
+        raw = open(app + '/index.html').read()
+        ok('the page opens on My music', '<section id="play" role="tabpanel" hidden>' in raw and 'id="opening"' in raw and await pg.is_hidden('#opening'))
+        await b.close()
+
+        # the screen stays on while a song is read
+        b, pg = await fresh(init="localStorage.setItem('bpa-asked',1);window.WL=[];navigator.wakeLock.request=async()=>{WL.push(1);return{release:async()=>WL.push(0)}}")
+        ok('the screen may rest on My music', await ev(pg, '!WL.length'))
+        await pg.click('[data-open=demo]')
+        ok('the screen stays on while reading', await until(pg, "WL.join()==='1'", 4))
+        await pg.click('#toHome')
+        ok('and may rest again after', await until(pg, "WL.join()==='1,0'", 4))
+        await b.close()
+
+        # a device with no room left
+        b, pg = await fresh(init="localStorage.setItem('bpa-asked',1);IDBObjectStore.prototype.put=function(){throw new DOMException('full','QuotaExceededError')}")
+        await pg.set_input_files('#file', H + '/data/shorter/march.pdf')
+        ok('says that the song is not saved', await until(pg, "!$('toast').hidden&&/could not be saved/.test($('toast').textContent)", 30))
+        await pg.click('#toHome')
+        ok('keeps it in the list, marked', await until(pg, "document.querySelectorAll('#lib small.warn').length===1&&!$('card').hidden", 5))
+        ok('a copy can be saved', (await saved(pg, '#card .main')).endswith('.txt'))
+        await pg.click('#lib [data-open]:not([data-open=demo])')
+        ok('and it still opens', await until(pg, "view==='play'&&rec.id!=='demo'", 5))
+        await b.close()
+        b, pg = b0, pg0
 
         # one song
         await pg.set_input_files('#file', H + '/data/ms_rnd1.pdf')
@@ -128,7 +182,7 @@ async def main():
         await pg.click('#cntE')
         ok('practice switches', await ev(pg, "metro===true&&V.count==='off'"))
         await pg.click('#toMore')
-        ok('more settings holds only the view', await pg.is_visible('#big') and await pg.inner_text('#mhT') == 'View' and await pg.locator('#mixDlg [role=tab], #trGo, #mixTabs').count() == 0)
+        ok('more settings holds only the view', await pg.is_visible('#mp2') and await pg.inner_text('#mhT') == 'More settings' and await pg.locator('#mixDlg [role=tab], #trGo, #mixTabs').count() == 0)
         await pg.click('#mixX')
         # a loop goes round, after one count-in
         await ev(pg, "(V.count='start',set.pct=150,tempoText(),document.getElementById('loop').click(),loop.a=1,loop.b=1,tick=0)")
@@ -335,6 +389,7 @@ async def main():
         N = 'http://127.0.0.1:%d' % two.server_port
         b = await p.chromium.launch()
         c = await b.new_context(viewport=dict(width=390, height=780), service_workers='block')
+        await c.add_init_script("localStorage.setItem('bpa-asked',1)")
         await c.add_init_script(f"window.MOVE_TEST={{from:'{SITE[:-1]}',to:'{N}'}}")
         pg = await c.new_page()
         pg.on('pageerror', lambda e: ok('page error: ' + str(e)[:200], False))
@@ -642,8 +697,11 @@ async def main():
                 await pg.wait_for_timeout(400)
                 wide = await ev(pg, "[...document.querySelectorAll('header *,nav *,#bar *,#band .tile')].filter(e=>e.offsetParent&&e.getBoundingClientRect().right>innerWidth+1).map(e=>e.id||e.className).join()")
                 ok(f'{t} fits at {w} by {h}', not wide and await ev(pg, 'document.documentElement.scrollWidth<=innerWidth'), str(wide))
-            top = await ev(pg, "['seg','printBtn'].map(i=>document.getElementById(i).getBoundingClientRect()).map(q=>[q.top,q.bottom])")
-            ok(f'the tabs stand beside Print at {w} by {h}', min(top[0][1], top[1][1]) - max(top[0][0], top[1][0]) > 20)
+            await ev(pg, "document.querySelector('[data-v=my]').click()")
+            await close(pg)
+            top = await ev(pg, "['seg','full1'].map(i=>document.getElementById(i).getBoundingClientRect()).map(q=>[q.top,q.bottom])")
+            ok(f'the tabs stand beside Full screen at {w} by {h}', min(top[0][1], top[1][1]) - max(top[0][0], top[1][0]) > 20)
+            ok(f'the top stays low at {w} by {h}', await ev(pg, "document.querySelector('header').offsetHeight<=106"))
             await ev(pg, "show('check')")
             await pg.wait_for_timeout(400)
             hid = not await pg.is_visible('nav')
