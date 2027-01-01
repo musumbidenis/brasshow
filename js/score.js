@@ -3,7 +3,12 @@ const land = () => innerWidth > innerHeight && innerHeight < 520,
   page = () => tab === 'my' && (isFull() || (!focus && !land())),
   side = () => V.layout === 'side',
   flow = () => page() || (tab === 'my' && side());
+/* with room for it, the buttons of the band join the top row */
+const roomy = () => innerWidth >= 900 && !land();
 function setMode() {
+  if (roomy()) {
+    if ($('near').parentNode.tagName === 'NAV') $('seg').after($('near'));
+  } else if ($('near').parentNode.tagName !== 'NAV') document.querySelector('nav').append($('near'));
   const c = $('play').classList;
   c.toggle('score', tab !== 'my');
   c.toggle('onstage', tab === 'stage');
@@ -22,7 +27,7 @@ function setMode() {
   const q = $('horn').querySelector('.scale');
   if (q) q.setAttribute('viewBox', page() ? '104 0 172 46' : '0 0 424 46');
   $('near').hidden = !band() || tab === 'my';
-  $('full1').hidden = tab !== 'my';
+  $('full1').hidden = tab !== 'my' && !roomy();
   $('stage').title = focus ? 'Show the whole page' : 'Show the instrument larger';
 }
 /* keep the line being played in sight, the way the reader likes it */
@@ -217,6 +222,7 @@ function fillNear() {
   const n = rec.tracks.filter(picked).length,
     N = rec.tracks.length;
   $('partsN').textContent = n === N ? 'all' : `${n} of ${N}`;
+  $('partsN').classList.toggle('some', n !== N);
   $('partsBtn').setAttribute('aria-label', `Parts ${$('partsN').textContent}`);
   $('nearAll').hidden = !(slim() && lines().length > 3);
   $('nearAll').textContent = V.allp ? 'Fewer lines' : 'All lines';
@@ -260,7 +266,7 @@ $('fullX').onclick = () => {
   if (!isFull()) return;
   endFull();
   redraw();
-  $(tab === 'my' ? 'full1' : 'fullBtn').focus({ preventScroll: true });
+  $(tab === 'my' || roomy() ? 'full1' : 'fullBtn').focus({ preventScroll: true });
 };
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && isFull()) $('fullX').click();

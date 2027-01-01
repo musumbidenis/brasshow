@@ -246,7 +246,13 @@ const setTitle = v => {
   rec.title = v;
   for (const x of [...rec.tracks, ...(rec.voices || [])]) x.song.title = v;
 };
-const trackName = t => (t.vid ? t.name : t.name || t.song.name || INST[t.set.inst].name);
+/* some PDFs lose the flat sign of "Trumpet in B♭". No band instrument is in B, and only some are ever in E */
+const flat = s =>
+  s &&
+  s
+    .replace(/\bin B$/, 'in B♭')
+    .replace(/((cornet|sax\w*|clarinet|bass|tuba|(alto|tenor) horn) in E)$/i, '$1♭');
+const trackName = t => flat(t.vid ? t.name : t.name || t.song.name || INST[t.set.inst].name);
 
 function use(r, go) {
   stop();
