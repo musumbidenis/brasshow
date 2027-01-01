@@ -701,6 +701,12 @@ async def main():
             await close(pg)
             top = await ev(pg, "['seg','full1'].map(i=>document.getElementById(i).getBoundingClientRect()).map(q=>[q.top,q.bottom])")
             ok(f'the tabs stand beside Full screen at {w} by {h}', min(top[0][1], top[1][1]) - max(top[0][0], top[1][0]) > 20)
+            if w >= 900:
+                await ev(pg, "rec.tracks[1].name='Trumpet in B',rec.cur=1,use(rec,'play'),document.querySelector('[data-v=band]').click()")
+                hs = await ev(pg, "[...document.querySelectorAll('header button')].filter(e=>e.offsetParent&&/^(partsBtn|tiles|full1|printBtn|menuBtn)$/.test(e.id)).map(e=>{const r=e.getBoundingClientRect();return r.top+'-'+r.bottom})")
+                ok('the buttons of the band stand in one even row', len(hs) == 5 and len(set(hs)) == 1, str(hs))
+                ok('Trumpet in B has its flat', await ev(pg, "$('myN').textContent") == 'Trumpet in B♭')
+                ok('the valves stand under their instrument', await ev(pg, "V.tiles||$('tiles').click(),[...document.querySelectorAll('#band .tile')].every(t=>{const a=t.getBoundingClientRect(),k=t.querySelector('.keys')?.getBoundingClientRect();return !k||Math.abs(a.left+a.width/2-k.left-k.width/2)<4})"))
             ok(f'the top stays low at {w} by {h}', await ev(pg, "document.querySelector('header').offsetHeight<=106"))
             await ev(pg, "show('check')")
             await pg.wait_for_timeout(400)
