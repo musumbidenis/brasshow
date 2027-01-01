@@ -104,7 +104,8 @@ function toXml(r) {
             marc: '<strong-accent type="up"/>',
             port: '<detached-legato/>',
           }[n.art];
-          if (n.trill) no += '<ornaments><trill-mark/></ornaments>';
+          if (n.trill || n.trem)
+            no += `<ornaments>${n.trill ? '<trill-mark/>' : ''}${n.trem ? `<tremolo type="single">${n.trem}</tremolo>` : ''}</ornaments>`;
           if (ar || n.breath)
             no += `<articulations>${ar || ''}${n.breath ? '<breath-mark/>' : ''}</articulations>`;
           if (n.ferm) no += '<fermata type="upright"/>';

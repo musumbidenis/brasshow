@@ -8,7 +8,21 @@
     copy = o => JSON.parse(JSON.stringify(o));
   /* what a note is, without where it stood on the paper or what was worked out from it */
   const RAW = ['r', 'full', 'b', 'dots', 't', 'd', 'mr', 's', 'o', 'a', 'tie', 'h'],
-    MARK = ['art', 'dotted', 'trill', 'ferm', 'breath', 'ss', 'se', 'hp', 'hpe', 'hpt', 'style', 'tmp'];
+    MARK = [
+      'art',
+      'dotted',
+      'trill',
+      'trem',
+      'ferm',
+      'breath',
+      'ss',
+      'se',
+      'hp',
+      'hpe',
+      'hpt',
+      'style',
+      'tmp',
+    ];
   const pick = (n, K) => K.map(k => n[k] || 0),
     grace = n => (n.gr || []).map(g => g.s + g.o + (g.acc ?? '')),
     head = b => [b.key, b.clef, b.time.join('/')],
@@ -34,7 +48,7 @@
           e.head.art || 0,
           e.head.leg ? 1 : 0,
           e.head.link ? 1 : 0,
-          pick(e.n, ['trill', 'breath', 'dotted']),
+          pick(e.n, ['trill', 'trem', 'breath', 'dotted']),
           grace(e.n),
         ]),
       );

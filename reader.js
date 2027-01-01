@@ -914,6 +914,49 @@
         ink(...foot, 0, 8) >= 20;
     return is([0, 7], [0, 10], [20, 24]) ? 1 : is([17, 24], [14, 24], [0, 4]) ? -1 : 0;
   };
+  /* the slanting strokes of a tremolo or a roll, one above the other: how many, or 0 when the shape is something else */
+  const slants = (m, w, h) => {
+    if (w < 0.6 || w > 2 || h < 1 || h > 4.6) return 0;
+    const runs = [];
+    for (let x = 3; x < 21; x++) {
+      const r = [];
+      for (let y = 0; y < 24; y++)
+        if (m[y * 24 + x]) {
+          if (y && m[(y - 1) * 24 + x]) r[r.length - 1][1] = y;
+          else r.push([y, y]);
+        }
+      runs.push(r);
+    }
+    const n = runs[9].length;
+    if (n < 2 || n > 5) return 0;
+    /* the strokes do not touch each other. The two sides of an open note head do, and so do the bars of a sharp */
+    const left = Uint8Array.from(m);
+    let parts = 0;
+    for (let i = 0; i < left.length; i++) {
+      if (!left[i]) continue;
+      parts++;
+      const q = [i];
+      left[i] = 0;
+      while (q.length) {
+        const c = q.pop(),
+          x = c % 24;
+        for (const d of [c - 24, c + 24, x ? c - 1 : -1, x < 23 ? c + 1 : -1])
+          if (d >= 0 && d < 576 && left[d]) {
+            left[d] = 0;
+            q.push(d);
+          }
+      }
+    }
+    if (parts !== n) return 0;
+    const good = runs.filter(r => r.length === n);
+    if (good.length < 15) return 0;
+    const a = good[0],
+      z = good[good.length - 1];
+    /* every stroke climbs to the right, and all are about as thick */
+    for (let i = 0; i < n; i++) if (a[i][0] + a[i][1] - z[i][0] - z[i][1] < 2) return 0;
+    const t = good.flatMap(r => r.map(q => q[1] - q[0] + 1));
+    return Math.max(...t) - Math.min(...t) <= 4 ? n : 0;
+  };
   const CODE = {};
   [
     [0xe520, 'p m f r s z'],
@@ -926,6 +969,7 @@
     [0xe4ce, 'breath breath breath caesura caesura caesura caesura'],
     [0xe047, 'segno coda'],
     [0xe566, 'trill'],
+    [0xe220, 'trem1 trem2 trem3 trem4 trem5'],
   ].forEach(([c, l]) => l.split(' ').forEach((n, i) => (CODE[c + i] = n)));
   const DYN = /^(p{1,6}|f{1,6}|mp|mf|pf|fp|fz|sf|sfp|sfpp|sfz|sfzp|sffz|rf|rfz)$/;
   const WORDS = [
@@ -1153,7 +1197,19 @@
         const f = g.b && fk[g.fk];
         if (f && f.music) {
           const k = CODE[g.u.codePointAt(0)];
-          const c = k && /[\uE000-\uF8FF]/.test(g.u) ? { c: 'x' + k, s: 1, t: { dy: 0 } } : cls(g);
+          const tk = 't' + nameOf(g),
+            tm = f.trem || (f.trem = {}),
+            tn = k
+              ? 0
+              : tk in tm
+                ? tm[tk]
+                : (tm[tk] = slants(mask(g.polys, g.b), (g.b.x1 - g.b.x0) / S, (g.b.y1 - g.b.y0) / S));
+          const c =
+            k && /[\uE000-\uF8FF]/.test(g.u)
+              ? { c: 'x' + k, s: 1, t: { dy: 0 } }
+              : tn
+                ? { c: 'xtrem' + tn, s: 1, t: { dy: 0 } }
+                : cls(g);
           if (c) {
             put(
               c,
@@ -1701,6 +1757,17 @@
       }
       const clefs = my.filter(q => /Clef/.test(q.c) && q.p > -1 && q.p < 9);
       const rests = my.filter(q => /^rest/.test(q.c) && P(q.cy) > -1 && P(q.cy) < 9);
+      /* a rest between the notes of a beam can be printed above or below the staff. Another player's rest can stand there too, so
+         these are only looked at when the bar is read, and taken when the bar needs them */
+      const outer = my.filter(
+        q =>
+          /^rest(Q|8|16|32|64)$/.test(q.c) &&
+          !rests.includes(q) &&
+          P(q.cy) > -8 &&
+          P(q.cy) < 16 &&
+          !heads.some(h => Math.abs(h.x - q.x) < S * 1.1) &&
+          !rests.some(h => Math.abs(h.x - q.x) < S * 1.1),
+      );
       const accs = my
         .filter(q => /^(sharp|flat|natural|dsharp|dflat)$/.test(q.c))
         .map(q => Object.assign(q, { p: Math.round(q.p) }));
@@ -1805,7 +1872,7 @@
           heads: e.all,
         });
       }
-      for (const r of rests) {
+      for (const r of rests.concat(outer)) {
         let b = { restQ: 4, rest8: 8, rest16: 16, rest32: 32, rest64: 64 }[r.c];
         if (r.c === 'restRect') {
           const p = P(r.cy);
@@ -1826,6 +1893,7 @@
           x1: r.b.x1,
           y: r.cy,
           b,
+          ...(outer.includes(r) ? { outer: 1 } : {}),
         });
       }
       notes.sort((a, b) => a.x - b.x);
@@ -1909,9 +1977,10 @@
           if (i > 0 && bl[i - 1] && bl[i - 1].start) pend = true;
           continue;
         }
-        const raw = notes.filter(n => n.x > a && n.x < z),
-          N = opt.perc ? raw : SPL ? split(raw, a, z) : voices(raw),
-          first = raw.length ? raw[0].x0 : z,
+        const raw = notes.filter(n => n.x > a && n.x < z && !n.outer),
+          far = SPL ? [] : notes.filter(n => n.x > a && n.x < z && n.outer);
+        let N = opt.perc ? raw : SPL ? split(raw, a, z) : voices(raw);
+        const first = raw.length ? raw[0].x0 : z,
           F0 = raw.filter(n => n.x - raw[0].x < S * 1.4);
         let both = false;
         if (raw.some(n => n.kind === 'n')) {
@@ -1958,6 +2027,34 @@
         }
         const tc = tcom.find(q => q.x > a && q.x < first + S * 0.1);
         if (tc) state.time = tc.c === 'timeC' ? [4, 4] : [2, 2];
+        if (far.length && N.length && !(N.length === 1 && N[0].b === 1)) {
+          const len = n => (96 / n.b) * (2 - Math.pow(0.5, n.dots)),
+            sum = l => l.reduce((t, n) => t + len(n), 0),
+            L = (state.time[0] * 96) / state.time[1],
+            had = sum(N),
+            over = n =>
+              beams.find(
+                m => m.x1 - m.x0 > S * 1.5 && m.x0 < n.x && m.x1 > n.x && Math.abs(m.y(n.x) - n.y) < S * 9,
+              ),
+            /* a 3 at the middle of the beam: the group can look full without its rest */
+            group = m =>
+              m &&
+              txt.some(
+                t =>
+                  /^[3-9]$/.test(t.u) &&
+                  Math.abs(t.x - (m.x0 + m.x1) / 2) < S * 1.6 &&
+                  Math.abs(t.y - m.y(t.x)) < S * 5 &&
+                  (t.y < s.top || t.y > s.bot || !t.music),
+              ),
+            one = !N.some(n => N.some(q => n.dir * q.dir < 0 && Math.abs(n.x - q.x) < S * 1.1));
+          const take =
+            had < L - 0.01 && Math.abs(had + sum(far) - L) < 0.01
+              ? far
+              : one
+                ? far.filter(n => over(n) && (had < L - 0.01 || group(over(n))))
+                : [];
+          if (take.length) N = N.concat(take).sort((p, q) => p.x - q.x);
+        }
         /* two singers with rhythms of their own seldom sound together, but their notes fill the bar twice over */
         if (
           !both &&
@@ -2388,6 +2485,16 @@
         } else if (t === 'trill' && on.length) {
           const n = near(q.x, on);
           if (Math.abs(n.x - q.x) < S * 2) n.trill = 1;
+        } else if (/^trem/.test(t) && on.length) {
+          /* on the stem, or over and under a note that has none */
+          const n = on
+            .filter(n =>
+              n.sx !== undefined
+                ? Math.abs(n.sx - q.x) < S * 0.6 && q.cy > n.sy0 - S && q.cy < n.sy1 + S
+                : Math.abs(n.x - q.x) < S * 1.2 && Math.abs(n.y - q.cy) < S * 6,
+            )
+            .sort((a, b) => Math.abs(a.y - q.cy) - Math.abs(b.y - q.cy))[0];
+          if (n) n.trem = +t.slice(4);
         } else if (t === 'segno') {
           const b = B[edge(q.b.x0)];
           if (b) b.segno = 1;

@@ -168,6 +168,14 @@ function feed() {
     ck++;
   }
 }
+/* how many times a note with tremolo strokes sounds: one stroke means quavers, two semiquavers, three demisemiquavers, and the
+   note's own flags count as well. Never faster than a player can go */
+function again(n, e, d, k, TL) {
+  if (!n.trem || set.plain) return 1;
+  const fl = n.b >= 8 ? Math.round(Math.log2(n.b / 4)) : 0,
+    sec = (TL.W(e.t + d) - TL.W(e.t)) * k;
+  return Math.max(1, Math.round(Math.min((d * 2 ** (n.trem + fl)) / 24, sec / 0.06)));
+}
 /* one sounding note, with its volume shape and style */
 const SHORT = { stac: 0.5, marc: 0.8, port: 0.8, acc: 0.93 };
 function voice(p, smp, e, d, at, k) {
@@ -179,12 +187,28 @@ function voice(p, smp, e, d, at, k) {
   if (ins.kind === 'perc' || smp === 'kettle') {
     if (e.cont) return;
     const db = TL.level(e.t + 1e-4) + (e.hit || 0) * 0.7 + (n0.art === 'acc' || n0.art === 'marc' ? 4 : 0);
-    if (smp === 'kettle') Sound.kettle(e.m, Math.max(Sound.now(), at), { ...ch, gain: db });
-    else for (const q of n0.k) Sound.hit(q, Math.max(Sound.now(), at), { ...ch, gain: db });
+    /* a roll: struck again and again for the length of the note, a little softer after the first */
+    const N = again(n0, e, d, k, TL);
+    for (let i = 0; i < N; i++) {
+      const w = Math.max(Sound.now(), at + ((TL.W(e.t + d) - TL.W(e.t)) * k * i) / N),
+        g = i ? TL.level(e.t + (d * i) / N + 1e-4) - 2 : db;
+      if (smp === 'kettle') Sound.kettle(e.m, w, { ...ch, gain: g });
+      else for (const q of n0.k) Sound.hit(q, w, { ...ch, gain: g });
+    }
     return;
   }
   if (smp === 'xylo') d = Math.min(d, 0.55 / k);
   if (smp === 'piano') d = Math.min(d, 3.4 / k);
+  const N1 = e.cont || n0.r || n0.gr || n0.trill ? 1 : again(n0, e, d, k, TL);
+  if (N1 > 1) {
+    const g = ((TL.W(e.t + d) - TL.W(e.t)) * k) / N1;
+    for (let i = 0; i < N1; i++)
+      Sound.play(smp, e.m, Math.max(Sound.now(), at + i * g), g * 0.9, {
+        ...ch,
+        lv: [[0, TL.level(e.t + (d * i) / N1 + 1e-4)]],
+      });
+    return;
+  }
   if (!set.plain && !e.cont && (n0.gr || n0.trill) && !n0.r) {
     const lvl = TL.level(e.t + 1e-4),
       sec = (TL.W(e.t + d) - TL.W(e.t)) * k,

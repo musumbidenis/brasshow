@@ -1763,6 +1763,9 @@
             if (a && z && a !== z) n.t = a === 3 && z === 2 ? 1 : [a, z];
           }
           if (e.querySelector('trill-mark') && !rest) n.trill = 1;
+          const tr = e.querySelector('tremolo');
+          if (tr && !rest && !/start|stop|unmeasured/.test(tr.getAttribute('type') || ''))
+            n.trem = Math.min(5, Math.max(0, Math.round(+tr.textContent || 0))) || undefined;
           if (!chord && !rest && grace.length) {
             n.gr = grace;
           }

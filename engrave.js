@@ -40,9 +40,8 @@
     return w;
   }
   /* a bar marked as the same as the one before it. The sign is drawn only while that is still true */
-  const SAME = 'r b dots t d full s o a tie h art dotted trill ferm breath ss se hp hpe hpt style tmp'.split(
-      ' ',
-    ),
+  const SAME =
+      'r b dots t d full s o a tie h art dotted trill trem ferm breath ss se hp hpe hpt style tmp'.split(' '),
     isSame = (song, i) => {
       const b = song.bars[i],
         p = song.bars[i - 1];
@@ -675,6 +674,19 @@
         const y2 = y + (n.dotted ? (ab ? -1 : 1) * 0.75 * s : 0);
         if (n.art === 'acc') mid('xaccent', g.cx, y2 + (ab ? 0 : 0.9 * s));
         if (n.art === 'marc') mid('xmarc', g.cx, y2);
+      }
+      if (n.trem && !g.r) {
+        /* across the stem, clear of the head and of any beam */
+        const d = g.up ? -1 : 1,
+          X = g.tip === undefined ? g.cx : g.up ? g.x + 1.12 * s : g.x + 0.06 * s,
+          y1 = (g.tip === undefined ? g.y - 2.2 * s : g.y + d * 1.75 * s) - ((n.trem - 1) * 0.72 * s) / 2;
+        for (let i = 0; i < n.trem; i++) {
+          const y = y1 + i * 0.72 * s;
+          out.push([
+            'p',
+            [X - 0.6 * s, y, X + 0.6 * s, y - 0.3 * s, X + 0.6 * s, y + 0.1 * s, X - 0.6 * s, y + 0.4 * s],
+          ]);
+        }
       }
       if (n.trill) mid('xtrill', g.cx, topOf(g) - 0.7 * s, 0.9);
       if (n.ferm) mid('xfermata', g.cx, topOf(g) - (n.art === 'marc' ? 1.7 : 0.6) * s);
