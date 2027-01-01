@@ -1869,13 +1869,16 @@
   }
 
   /* ---- built-in tune ---- */
-  function demo() {
-    const k = -3,
+  /* the example tune, in the clef the instrument reads; treble clef as a player of a B♭ instrument sees it */
+  function demo(inst = 'trombone') {
+    const low = /^(trombone|valve|euph|ebass|tuba|timpani)$/.test(inst),
+      down = /^(ebass|tuba)$/.test(inst) ? -1 : 0,
+      k = low ? -3 : -1,
       P = s =>
         s.split('|').map(b => ({
           time: [4, 4],
           key: k,
-          clef: 'F',
+          clef: low ? 'F' : 'G',
           notes: b
             .trim()
             .split(' ')
@@ -1884,8 +1887,8 @@
                 n = { b: parseInt(d), dots: d.includes('.') ? 1 : 0 };
               if (p === 'r') n.r = 1;
               else {
-                n.s = p[0];
-                n.o = +p[1];
+                n.s = low ? p[0] : 'CDEFGABC'['CDEFGAB'.indexOf(p[0]) + 1];
+                n.o = +p[1] + (low ? down : p[0] === 'B' ? 2 : 1);
               }
               return n;
             }),
@@ -1893,7 +1896,7 @@
     return {
       title: 'Jingle Bells',
       tempo: 110,
-      inst: 'trombone',
+      inst,
       sys: [],
       pages: [],
       parts: 1,

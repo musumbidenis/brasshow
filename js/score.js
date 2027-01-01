@@ -1,6 +1,6 @@
 /* ---- play view: my part (whole page, or close up), the full score, or the band on stage ---- */
 const land = () => innerWidth > innerHeight && innerHeight < 520,
-  page = () => tab === 'my' && !focus && !land(),
+  page = () => tab === 'my' && (isFull() || (!focus && !land())),
   side = () => V.layout === 'side',
   flow = () => page() || (tab === 'my' && side());
 function setMode() {
@@ -22,7 +22,7 @@ function setMode() {
   const q = $('horn').querySelector('.scale');
   if (q) q.setAttribute('viewBox', page() ? '104 0 172 46' : '0 0 424 46');
   $('near').hidden = !band() || tab === 'my';
-  if (isFull() && $('near').hidden) endFull();
+  $('full1').hidden = tab !== 'my';
   $('stage').title = focus ? 'Show the whole page' : 'Show the instrument larger';
 }
 /* keep the line being played in sight, the way the reader likes it */
@@ -70,6 +70,14 @@ $('stage').onkeydown = e => {
   }
 };
 function layout() {
+  fit1(1);
+  /* sideways there is room for just two lines: let them fill it */
+  if (!land() || tab !== 'my' || page() || side() || lay.L.length < 2) return lay;
+  const h = (lineOf(0).h + (song.reed ? 0 : lineOf(1).h + 4)) / (V.zoom / 100),
+    f = Math.min(1.35, ($('sheet').clientHeight - 10) / h, lay.w / 36 / (lay.s / (V.zoom / 100)));
+  return f > 1.03 ? fit1(f) : lay;
+}
+function fit1(more) {
   const full = Math.min(1180, $('sheet').clientWidth - 28 || 340),
     w = full,
     big = page()
@@ -81,7 +89,7 @@ function layout() {
         : land()
           ? Math.min(w / 44, (innerHeight - 120) / 29)
           : Math.min(17, w / (w < 520 ? 31 : 46));
-  const s = Math.max(4, Math.max(6.2, big) * (tab === 'stage' ? 1 : V.zoom / 100)),
+  const s = Math.max(4, Math.max(6.2, big) * (tab === 'stage' ? 1 : V.zoom / 100)) * more,
     at = {};
   if (tab === 'my' && side()) {
     const lens = con ? con.lens : shown.bars.map(Music.barSum),
@@ -231,7 +239,7 @@ $('nearA').onchange = $('nearB').onchange = () => {
   fillNear();
   redraw();
 };
-/* the whole screen for the score of the band: only Play and the way back stay. Where a phone cannot hide its own bars, the app's still go */
+/* the whole screen for the music, one part or the band: only Play and the way back stay. Where a phone cannot hide its own bars, the app's still go */
 const isFull = () => document.body.classList.contains('full');
 function endFull() {
   if (!isFull()) return;
@@ -239,7 +247,7 @@ function endFull() {
   dropBack('full');
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
-$('fullBtn').onclick = () => {
+$('fullBtn').onclick = $('full1').onclick = () => {
   document.body.classList.add('full');
   redraw();
   $('fullX').focus({ preventScroll: true });
@@ -252,7 +260,7 @@ $('fullX').onclick = () => {
   if (!isFull()) return;
   endFull();
   redraw();
-  $('fullBtn').focus({ preventScroll: true });
+  $(tab === 'my' ? 'full1' : 'fullBtn').focus({ preventScroll: true });
 };
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && isFull()) $('fullX').click();

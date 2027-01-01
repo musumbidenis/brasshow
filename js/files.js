@@ -116,11 +116,12 @@ async function receive(L) {
     toast(`${r.title || r.tracks[0].song.title || 'The score'} is ready, with its corrections.`);
     return;
   }
-  let n = 0;
+  let n = 0,
+    ko = 0;
   for (const r of all) {
     if (await DB.get(r.id)) continue;
-    await DB.put(r);
-    n++;
+    if ((await DB.put(r)) === null) ko++;
+    else n++;
   }
   let nb = 0;
   for (const k of shelf) if (!(await BK.get('books', k.book.id)) && (await shelve(k))) nb++;
@@ -132,13 +133,14 @@ async function receive(L) {
     }
   for (const d of ['openDlg', 'mixDlg']) if ($(d).open) $(d).close();
   show('home');
-  const k = all.length + shelf.length + small.length - n - nb - np;
+  const k = all.length + shelf.length + small.length - n - ko - nb - np;
   toast(
     [
       nb ? `${nb} ${nb === 1 ? 'booklet' : 'booklets'} added.` : '',
       n ? `${n} ${n === 1 ? 'song' : 'songs'} added.` : '',
       np ? `${np} pocket ${np === 1 ? 'booklet' : 'booklets'} added.` : '',
       k ? `${k} already here, left as ${k === 1 ? 'it is' : 'they are'}.` : '',
+      ko ? `${ko} could not be saved. This device may be full.` : '',
       bad ? 'One file could not be read.' : '',
     ]
       .filter(Boolean)
@@ -223,10 +225,16 @@ sender(
   allPockets,
   () => {
     mem.set('unsaved', 0);
+    DB.copied = true;
     drawCard();
   },
 );
-const demoRec = () => ({ id: 'demo', title: 'Jingle Bells', when: Date.now(), song: Music.demo() });
+const demoRec = () => ({
+  id: 'demo',
+  title: 'Jingle Bells',
+  when: Date.now(),
+  song: Music.demo(pickInst(mem.get('inst')) || 'trumpet'),
+});
 for (const id of ['file', 'addFile', 'cam'])
   $(id).onchange = () => {
     const f = [...$(id).files];

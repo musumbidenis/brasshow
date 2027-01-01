@@ -20,24 +20,51 @@ const DB = {
     if (!d) return null;
     return new Promise(y => {
       try {
-        const r = f(d.transaction('songs', m).objectStore('songs'));
-        r.onsuccess = () => y(r.result);
-        r.onerror = () => y(null);
+        const t = d.transaction('songs', m),
+          r = f(t.objectStore('songs'));
+        /* a full device can refuse at the very end, so a save counts only once all of it is done */
+        if (m === 'readonly') r.onsuccess = () => y(r.result);
+        else t.oncomplete = () => y(r.result ?? true);
+        t.onabort = t.onerror = r.onerror = () => y(null);
       } catch (e) {
         y(null);
       }
     });
   },
-  all() {
-    return this.run('readonly', s => s.getAll());
+  /* songs the device would not keep: they stay in the list until the app is closed */
+  lost: new Map(),
+  copied: false,
+  async all() {
+    const L = (await this.run('readonly', s => s.getAll())) || [];
+    return [...L.filter(r => !this.lost.has(r.id)), ...this.lost.values()];
   },
-  get(id) {
-    return this.run('readonly', s => s.get(id));
+  async get(id) {
+    return this.lost.get(id) || this.run('readonly', s => s.get(id));
   },
-  put(o) {
-    return this.run('readwrite', s => s.put(o));
+  async put(o) {
+    const v = await this.run('readwrite', s => s.put(o));
+    if (v !== null) this.lost.delete(o.id);
+    else if (o.id !== 'demo') {
+      const first = !this.lost.has(o.id);
+      this.lost.set(o.id, o);
+      if (first) {
+        this.copied = false;
+        toast(
+          `${o.title || 'This song'} could not be saved. This device may be full.`,
+          15000,
+          () => $(rec.id === o.id ? 'shareBtn' : 'backBtn').click(),
+          'Save a copy',
+        );
+      }
+    }
+    return v;
+  },
+  /* there may be room by now */
+  async again() {
+    for (const o of [...this.lost.values()]) await this.put(o);
   },
   del(id) {
+    this.lost.delete(id);
     return this.run('readwrite', s => s.delete(id));
   },
 };
@@ -61,7 +88,7 @@ let rec = null,
   set = null,
   TL = null,
   horn = null,
-  view = 'play',
+  view = 'home',
   sel = null,
   undo = [],
   bad = [],
@@ -73,7 +100,7 @@ let rec = null,
 /* a part that just says Trombone goes to the kind of trombone used last; valve trombone to begin with */
 const pickInst = k => (k === 'anytrombone' ? mem.get('tbn') || 'valve' : INST[k] ? k : null);
 const defaults = s => ({
-  inst: pickInst(s.inst) || (s.demo ? 'trombone' : mem.get('inst')) || 'trumpet',
+  inst: pickInst(s.inst) || mem.get('inst') || 'trumpet',
   src: 'auto',
   read: 'auto',
   oct: 'auto',
@@ -256,7 +283,10 @@ function use(r, go) {
   if (PR.id && PR.id === rec.id) PR.done();
   show(go || 'play');
   bookBar();
+  /* nothing says what it is for: the player knows, and is asked once */
+  if (go !== 'home' && !band() && rec.id !== 'demo' && !pickInst(song.inst) && unasked()) askInst();
 }
+const unasked = () => !mem.get('inst') && !mem.get('asked');
 /* show another part of the same piece; the band keeps playing */
 /* drums are never the guess for the next file: most files are for brass or woodwind */
 const keepInst = () => {
@@ -440,11 +470,13 @@ const place = (() => {
     },
   };
 })();
-/* the screen stays on while the music plays */
-let lock = null;
+/* the screen stays on while the music plays, and while a song is open to be read. Left alone for half an hour, the phone may rest */
+let lock = null,
+  touched = Date.now();
+const openSong = () => view !== 'home' && Date.now() - touched < 1800000;
 const awake = on => {
   if (!navigator.wakeLock) return;
-  on = on || !!PR.F || !!(job && !job.off && job.b.scanned);
+  on = on || openSong() || !!PR.F || !!(job && !job.off && job.b.scanned);
   if (on && !lock) {
     lock = navigator.wakeLock.request('screen').catch(() => null);
   } else if (!on && lock) {
@@ -453,6 +485,16 @@ const awake = on => {
   }
 };
 const awakeNow = () => awake(playing || WAIT.on);
+for (const e of ['pointerdown', 'keydown'])
+  addEventListener(
+    e,
+    () => {
+      touched = Date.now();
+      if (!lock && view !== 'home') awakeNow();
+    },
+    { passive: true, capture: true },
+  );
+setInterval(() => lock && awakeNow(), 60000);
 /* the phone lets go of the screen when the app is left */
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !lock) return;
@@ -502,4 +544,6 @@ function show(v) {
     lay = null;
     paint(true);
   }
+  touched = Date.now();
+  awakeNow();
 }

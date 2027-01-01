@@ -83,5 +83,6 @@ $('phGo').onclick = () => {
     F = { raw: L.map(p => p.f), n: L.length, name: title || 'Photographed music', title };
   $('phDlg').close();
   PH = null;
+  mem.set('asked', 1);
   take([{ name: F.name, made: F, title, inst: $('phI').value }], add);
 };

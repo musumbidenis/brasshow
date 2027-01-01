@@ -71,12 +71,22 @@ async function start() {
   if (!$('asDlg').open && view !== 'write' && V.count !== 'off') lead += countIn(Sound.now() + 0.12);
   begin(lead);
 }
+/* the same clicks as numbers, for a noisy room */
+let cin = null;
+function count(left) {
+  if (!cin) return;
+  if (left <= 0) cin = null;
+  const el = $('cnt');
+  el.hidden = !cin;
+  if (cin) el.textContent = Math.max(1, cin.m + 1 - Math.ceil(left / cin.u));
+}
 /* one bar of clicks before the music, from time t; returns how long they last */
 function countIn(t) {
   const B = clockBars()[barAt(tick)],
     u = (beatOf(B) * spt() * base()) / tempoAt(tick),
     m = Math.max(2, Math.round(Music.barLen(B) / beatOf(B)));
   for (let q = 0; q < m; q++) Sound.click(t + q * u, q === 0);
+  cin = { m, u };
   return m * u;
 }
 function begin(lead) {
@@ -279,7 +289,9 @@ function voice(p, smp, e, d, at, k) {
 }
 function frame() {
   if (!playing) return;
-  const w = TL.W(T0) + Math.max(0, Sound.now() - Sound.lag() - c0) / spt();
+  const at = Sound.now() - Sound.lag() - c0,
+    w = TL.W(T0) + Math.max(0, at) / spt();
+  count(-at);
   if (!loop.on && w >= TL.W(TL.total)) {
     stop();
     tick = 0;
@@ -294,6 +306,7 @@ function stop() {
   if (WAIT.on) listenEnd();
   if (!playing) return;
   playing = false;
+  count(0);
   clearInterval(timer);
   cancelAnimationFrame(raf);
   Sound.silence();
@@ -337,6 +350,32 @@ const setPct = v => {
 $('slower').onclick = () => setPct(Math.ceil(set.pct / 5) * 5 - 5);
 $('faster').onclick = () => setPct(Math.floor(set.pct / 5) * 5 + 5);
 $('pct').onclick = () => setPct(100);
+/* "from bar 17": a tap on the bar number, and type it */
+const noOf = i => (play().bars[i] || {}).no ?? i + 1,
+  lastNo = () => noOf(clockBars().length - 1);
+$('barNo').onclick = () => {
+  stop();
+  $('goN').value = '';
+  $('goT').textContent = `This song has bars ${noOf(0)} to ${lastNo()}.`;
+  $('goDlg').showModal();
+  $('goN').focus();
+};
+$('goForm').onsubmit = e => {
+  e.preventDefault();
+  const n = parseInt($('goN').value, 10);
+  if (!(n >= noOf(0) && n <= lastNo())) {
+    $('goT').textContent = `Type a number from ${noOf(0)} to ${lastNo()}.`;
+    return $('goN').select();
+  }
+  /* bars taken out of a shorter score keep their numbers: the nearest one before will do */
+  let i = 0;
+  for (let k = 0; k < clockBars().length; k++) if (noOf(k) <= n && noOf(k) > noOf(i)) i = k;
+  $('goDlg').close();
+  if (loop.on && (i < loop.a || i > loop.b)) setLoop(false);
+  const b = TL.bars.find(b => b.i === i);
+  if (b) tick = b.t;
+  paint(true);
+};
 $('prog').addEventListener('input', () => {
   const p = +$('prog').value / Math.max(1, TL.total);
   $('bub').hidden = false;

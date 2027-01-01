@@ -192,7 +192,7 @@ function pane(title, k) {
   $('mp2').hidden = k !== 2;
   $('mhT').focus({ preventScroll: true });
 }
-$('toMore').onclick = () => pane('View', 2);
+$('toMore').onclick = () => pane('More settings', 2);
 $('mixBack').onclick = () => {
   easy();
   panel();
@@ -370,15 +370,7 @@ for (const [id, d] of [
     redraw();
     panel();
   };
-$('big').hidden = !document.fullscreenEnabled;
-$('big').onclick = () => {
-  document.fullscreenElement
-    ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen().catch(() => toast('Full screen is not available here.'));
-  $('mixDlg').close();
-};
 document.addEventListener('fullscreenchange', () => {
-  $('big').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen';
   /* left with the phone's own Back or Escape */
   if (!document.fullscreenElement && isFull()) $('fullX').click();
 });

@@ -12,6 +12,7 @@ const MORE =
   '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="12" cy="19" r="1.900"/></svg>';
 let shelf = [];
 async function library() {
+  if (DB.lost.size) await DB.again();
   const [a, b, c] = await Promise.all([DB.all(), BK.all('books'), PK.all('books')]);
   shelf = [
     ...(a || [])
@@ -25,6 +26,7 @@ async function library() {
           title: r.title || 'Untitled',
           sub: n > 1 ? `Full score, ${n} parts` : INST[(t[0].set || {}).inst] ? INST[t[0].set.inst].name : '',
           when: r.when,
+          lost: DB.lost.has(r.id),
         };
       }),
     ...(b || []).map(r => ({
@@ -49,7 +51,7 @@ async function library() {
   drawCard();
 }
 const rowLib = q =>
-  `<li><button data-open="${esc(q.id)}" data-kind="${q.kind}">${q.kind === 'song' || q.kind === 'demo' ? PIC.note : PIC.book}<span>${esc(q.title)}<small>${esc(q.sub)}${q.left ? `, ${q.left} not read yet` : ''}</small></span></button>${q.kind === 'demo' ? '' : `<button class="ix" data-more="${esc(q.id)}" aria-label="More for ${esc(q.title)}">${MORE}</button>`}</li>`;
+  `<li><button data-open="${esc(q.id)}" data-kind="${q.kind}">${q.kind === 'song' || q.kind === 'demo' ? PIC.note : PIC.book}<span>${esc(q.title)}<small>${esc(q.sub)}${q.left ? `, ${q.left} not read yet` : ''}</small>${q.lost ? '<small class="warn">Not saved</small>' : ''}</span></button>${q.kind === 'demo' ? '' : `<button class="ix" data-more="${esc(q.id)}" aria-label="More for ${esc(q.title)}">${MORE}</button>`}</li>`;
 function drawLib() {
   const q = plainly($('hq').value).split(/\s+/).filter(Boolean),
     hit = t => q.every(w => plainly(t).includes(w));
@@ -68,6 +70,7 @@ function drawLib() {
           `<li><button data-song="${esc(s.id)}" data-book="${esc(b.id)}">${PIC.note}<span>${esc(s.title)}<small>in ${esc(b.title)}</small></span></button></li>`,
       )
       .join('');
+  $('opening').hidden = true;
   $('hello').hidden = !!shelf.length;
   $('hfind').hidden = !shelf.length;
   $('hnone').hidden = !!(L.length || inside.length);
@@ -88,6 +91,7 @@ $('lib').onclick = async e => {
   const id = o.dataset.open;
   if (o.dataset.kind === 'book') return openBook(await getBook(id));
   if (o.dataset.kind === 'pocket') return openPocket(await PK.get('books', id));
+  if (id === 'demo' && unasked()) return askInst(() => use(demoRec()));
   const r = id === 'demo' ? demoRec() : rec.id === id ? rec : await DB.get(id);
   if (!r) return library();
   r.when = Date.now();
@@ -179,24 +183,50 @@ $('addP').onclick = () => {
 
 /* ---- the instrument, one tap from the song ---- */
 const BRASS = 'trumpet soprano horn fhorn valve trombone euph ebass tuba'.split(' ');
+let asking = null;
+function askInst(then) {
+  asking = then || (() => {});
+  asking.only = !!then;
+  $('instBtn').click();
+  $('inH').textContent = 'What do you play?';
+}
+$('instDlg').addEventListener('close', () => {
+  const f = asking;
+  if (!f) return;
+  asking = null;
+  mem.set('asked', 1);
+  f();
+});
 $('instBtn').onclick = () => {
   stop();
-  const row = k => nameRow(k, INST[k].name, k === set.inst);
+  $('inH').textContent = 'Instrument';
+  $('inT').hidden = !asking;
+  $('inSet').hidden = !!asking;
+  const row = k => nameRow(k, INST[k].name, !asking && k === set.inst);
   $('inL').innerHTML = BRASS.map(row).join('');
   $('inL2').innerHTML = Object.keys(INST)
     .filter(k => !BRASS.includes(k))
     .map(row)
     .join('');
-  $('inMore').open = !BRASS.includes(set.inst);
+  $('inMore').open = !asking && !BRASS.includes(set.inst);
   $('instDlg').showModal();
   $('instDlg').scrollTop = 0;
 };
 $('instDlg').onclick = e => {
   const b = e.target.closest('[data-i]');
   if (!b) return;
-  fillSetup();
-  $('inst').value = b.dataset.i;
-  $('inst').onchange();
+  const k = b.dataset.i,
+    eg = rec.id === 'demo' && INST[k].kind !== 'perc';
+  /* the example is written for whoever plays it */
+  if ((asking && asking.only) || eg) {
+    if (INST[k].kind !== 'perc') mem.set('inst', k);
+    if (/valve|trombone/.test(k)) mem.set('tbn', k);
+    if (!asking) use(demoRec());
+  } else {
+    fillSetup();
+    $('inst').value = k;
+    $('inst').onchange();
+  }
   $('instDlg').close();
 };
 $('inSet').onclick = () => {
@@ -294,6 +324,13 @@ function drawCard() {
     el = $('card'),
     rest = k => Date.now() - (+mem.get('later-' + k) || 0) > 14 * 86400000;
   let k = '';
+  if (DB.lost.size && !DB.copied) {
+    const n = DB.lost.size,
+      t = n === 1 ? esc([...DB.lost.values()][0].title || 'One song') + ' is' : n + ' songs are';
+    el.innerHTML = `<p>${t} not saved, because this device may be full. Save a copy before you close NoteBook.</p><button class="main" data-c="back">Save a copy</button>`;
+    el.hidden = false;
+    return;
+  }
   if (location.origin === MOVE.from && rest('move')) k = 'move';
   else if (shelf.length && n >= 1 && canInstall() && rest('inst') && shelf.some(q => q.kind !== 'song'))
     k = 'inst';
@@ -326,4 +363,5 @@ $('card').onclick = e => {
 /* ---- start ---- */
 icon();
 use(demoRec(), 'home');
+$('openBtn').disabled = $('homeMenu').disabled = false;
 moveIn();
