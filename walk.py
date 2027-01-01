@@ -382,11 +382,29 @@ async def main():
         await pg.click('#go')
         await ev(pg, "(async()=>{await Sound.load('trumpet');window.made=0;Sound.play('trumpet',116,Sound.now()+.1,2)})()")
         ok('a very high note is held', 3 < await ev(pg, 'window.made') < 40, await ev(pg, 'window.made'))
+        # every instrument sounds over the whole range of notes, long and short
+        n = await ev(pg, "(async()=>{const bad=[];for(const s of new Set(Object.values(INST).map(i=>i.smp).filter(s=>s&&s!=='perc'&&s!=='kettle'))){try{await Sound.load(s)}catch(e){continue}for(let m=20;m<128;m+=3)for(const d of[.05,1,6])try{Sound.play(s,m,Sound.now()+.05,d)}catch(e){bad.push([s,m,d,e.message])}}return bad})()")
+        ok('no note is too high or too long to sound', n == [], n[:3])
         # the same fault seen many times, each time with another number, is one report
         n = await ev(pg, "(async()=>{const f=console.error,mk=i=>{const e=new RangeError('made up for a test: '+(-i/7));e.stack='x\\nat y';return e};for(let i=1;i<7;i++)dispatchEvent(new ErrorEvent('error',{error:mk(i),cancelable:true}));await new Promise(r=>setTimeout(r,3000));return (await Reports.all()).filter(r=>r.kind==='error').map(r=>r.n)})()")
         ok('one fault makes one report', n == [6], n)
         # slurs whose ends are on other lines
         ok('a slur across a whole line can be drawn', await ev(pg, "(()=>{const s=JSON.parse(JSON.stringify(Music.demo()));Music.finger(s,{inst:'trumpet',src:'auto',oct:'auto',read:'auto'});s.bars[3].notes[0].si=2;s.bars[5].notes[0].se=3;s.bars[6].notes[0].ss=2;return s.bars.map((_,i)=>Engrave.line(s,[i],400,8,{})).every(l=>l.ops.length)})()"))
+        await b.close()
+
+        # the strokes of a tremolo are shown, sounded again and again, and kept in the MusicXML file
+        b, pg = await fresh()
+        await pg.set_input_files('#file', H + '/data/signs/trem_finalemaestro_plain.pdf')
+        ok('a page with tremolo strokes opens', await until(pg, "view==='play'&&rec.id!=='demo'", 20))
+        ok('its strokes are read', await ev(pg, "song.bars.flatMap(b=>b.notes.map(n=>n.trem||0)).join('')") == '3332203')
+        ok('and drawn', await ev(pg, "(()=>{const f=s=>Engrave.line(s,[0,1,2],900,8,{}).ops.filter(o=>o[0]==='p').length,c=JSON.parse(JSON.stringify(song));c.bars.forEach(b=>b.notes.forEach(n=>delete n.trem));return f(song)-f(c)})()") == 16)
+        ok('and kept in the MusicXML file', await ev(pg, "(toXml(rec).match(/<tremolo type=\"single\">\\d/g)||[]).map(x=>x.slice(-1)).join('')") == '333223' and await ev(pg, "(await Music.readXml(new TextEncoder().encode(toXml(rec)).buffer)).bars.flatMap(b=>b.notes.map(n=>n.trem||0)).join('')") == '3332203')
+        await ev(pg, "(window.struck=0,(f=>{Sound.play=function(){window.struck++;return f.apply(this,arguments)}})(Sound.play))")
+        await pg.click('#go')
+        ok('and sounded again and again', await until(pg, 'playing&&tick>24*3', 14) and await ev(pg, 'window.struck') > 16, await ev(pg, 'window.struck'))
+        await pg.click('#go')
+        n = await ev(pg, "(()=>{let n=0;const f=Sound.hit;Sound.hit=()=>n++;const t={b:2,k:['sn'],h:[[4,0]]},T={W:x=>x,T:x=>x,level:()=>0},p={k:0,T,t:{set:{inst:'kit'}}},go=x=>{n=0;voice(p,'perc',{t:0,n:x,head:x},48,Sound.now(),.5/24);return n};const r=[go(t),go({...t,trem:3})];Sound.hit=f;return r})()")
+        ok('a drum roll is a roll', n == [1, 16], n)
         await b.close()
 
         # a full score whose staves are not joined at the left, scanned a little askew

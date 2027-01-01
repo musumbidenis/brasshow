@@ -126,5 +126,13 @@
  "unknown signs reported": [
   1,
   1
+ ],
+ "rests above the staff": [
+  5,
+  5
+ ],
+ "tremolo and rolls": [
+  5,
+  5
  ]
 }
