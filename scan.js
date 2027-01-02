@@ -1568,6 +1568,22 @@
       for (const v of stems)
         for (const b of v.bm || [])
           beams.push({ x0: v.x - U * 0.12, x1: v.x + U * 0.12, y: b.y, th: 0.5, g: v.g });
+      /* the last note of a bar can stand so close to the bar line that its stem and the line look like one stroke. A stem that
+         goes up ends at its note: where the ink goes on to the bottom line of the staff, and stops there, a bar line stands */
+      for (const v of stems) {
+        const low = Math.max(...v.heads.map(q => q.cy));
+        if (!v.up || st.bot - low < U * 0.9 || v.y0 > st.top + U * 0.3) continue;
+        const down = k => solid(v.x + k * U, low + U * 0.6, st.bot - U * 0.15) > 0.95;
+        if (!down(0.1) || !down(0.2) || solid(v.x + 0.1 * U, st.bot + U * 0.3, st.bot + U * 0.9) > 0.3)
+          continue;
+        /* next to nothing but the line itself: other ink there would be a note or a sign */
+        if (solid(v.x + U * 0.75, low + U * 0.6, st.bot - U * 0.15) > 0.6) continue;
+        const near = K.some(d => {
+          const g = Math.abs(X(d.x) - v.x);
+          return /^bar/.test(d.c) && d.s >= 0.32 && g >= U * 0.3 && g < U;
+        });
+        if (!near) V.push({ x: v.x + U * 0.25, y0: st.top, y1: st.bot, w: 0.6 });
+      }
       for (const d of K) {
         const c = d.c;
         if (d.s < 0.32 || (!mine(d.y) && !/^flag|^curve/.test(c)) || (/^x[pmfsrz]$/.test(c) && d.y < -8))

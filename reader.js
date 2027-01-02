@@ -2220,6 +2220,16 @@
                 : [];
           if (take.length) N = N.concat(take).sort((p, q) => p.x - q.x);
         }
+        /* a dot of the repeat sign that stands right beside the last note is not the note's own: the bar is full without it */
+        {
+          const e = N[N.length - 1],
+            len = n => (96 / n.b) * (2 - Math.pow(0.5, n.dots));
+          if (e && e.kind === 'n' && e.dots === 1 && e.dl && z - Math.max(...e.dl) < S * 1.9) {
+            const L = (state.time[0] * 96) / state.time[1],
+              had = N.reduce((t, n) => t + len(n), 0);
+            if (had > L + 0.01 && Math.abs(had - 48 / e.b - L) < 0.01) e.dots = 0;
+          }
+        }
         /* two singers with rhythms of their own seldom sound together, but their notes fill the bar twice over */
         if (
           !both &&
