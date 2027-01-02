@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 from PIL import Image, ImageFilter
 H = os.path.dirname(os.path.abspath(__file__)); S = 6.0; W = 600
 f64 = lambda n: base64.b64encode(open(f'{sys.argv[1]}/@vexflow-fonts/{n}/{n}.otf', 'rb').read()).decode()
-def page():
+def page(tight=False):
     o = []
     def g(u, x, y): o.append(f'<text x="{x:.2f}" y="{y:.2f}" class="m">&#{u};</text>')
     def ln(a, b, c, d, w): o.append(f'<path d="M{a:.2f} {b:.2f}L{c:.2f} {d:.2f}" stroke="#000" stroke-width="{w}"/>')
@@ -30,7 +30,7 @@ def page():
                 for a, p in zip(X, P): g(0xE0A4, a, Y(p)); ln(a + HW - .4, Y(p), a + HW - .4, y, .7)
                 e = lambda i: X[i] + HW - .4
                 beam(e(0) - .35, e(2) + .35, y); beam(e(0) - .35, e(0) + 4.2, y + 4.5); beam(e(2) - 4.2, e(2) + .35, y + 4.5)
-                beam(e(3) - .35, e(4) + .35, y); beam(e(5) - .35, e(8) + .35, y); x = X[8] + 20
+                beam(e(3) - .35, e(4) + .35, y); beam(e(5) - .35, e(8) + .35, y); x = X[8] + (HW - 1.7 if tight else 20)
             else:
                 for p in (2, 4, 6, 3):
                     g(0xE0A4, x, Y(p)); up = p < 4; sx = x + HW - .4 if up else x + .4; ln(sx, Y(p), sx, Y(p + 7 if up else p - 7), .7); x += 27
@@ -39,10 +39,11 @@ def page():
     return ''.join(o)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
-    for n in ('leland', 'finalemaestro'):
+    for n, tight in (('leland', 0), ('finalemaestro', 0), ('leland', 1), ('finalemaestro', 1)):
         pg = b.new_page(viewport=dict(width=W, height=600), device_scale_factor=2.2)
-        pg.set_content(f'<style>@page{{size:{W}px 600px;margin:0}}body{{margin:0;background:#fff}}@font-face{{font-family:M;src:url(data:font/otf;base64,{f64(n)})}}.m{{font:{4*S}px M}}</style><svg width="{W}" height="598">{page()}</svg>')
+        pg.set_content(f'<style>@page{{size:{W}px 600px;margin:0}}body{{margin:0;background:#fff}}@font-face{{font-family:M;src:url(data:font/otf;base64,{f64(n)})}}.m{{font:{4*S}px M}}</style><svg width="{W}" height="598">{page(tight)}</svg>')
         pg.evaluate('document.fonts.ready'); pg.wait_for_timeout(200)
-        pg.pdf(path=f'{H}/{n}.pdf', width=f'{W}px', height='600px')
+        n += '_tight' if tight else ''
+        if not tight: pg.pdf(path=f'{H}/{n}.pdf', width=f'{W}px', height='600px')
         im = Image.open(io.BytesIO(pg.screenshot())).convert('L').filter(ImageFilter.GaussianBlur(.9)); im.save(f'{H}/{n}.jpg', quality=45)
     b.close()
