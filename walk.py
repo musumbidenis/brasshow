@@ -443,6 +443,11 @@ async def main():
         # the same fault seen many times, each time with another number, is one report
         n = await ev(pg, "(async()=>{const f=console.error,mk=i=>{const e=new RangeError('made up for a test: '+(-i/7));e.stack='x\\nat y';return e};for(let i=1;i<7;i++)dispatchEvent(new ErrorEvent('error',{error:mk(i),cancelable:true}));await new Promise(r=>setTimeout(r,3000));return (await Reports.all()).filter(r=>r.kind==='error').map(r=>r.n)})()")
         ok('one fault makes one report', n == [6], n)
+        # a pile of one fault, kept by an older version, becomes one report; other faults stay apart, and sent ones are left alone
+        await ev(pg, "(async()=>{await Reports.clear();const d=await new Promise(y=>{const r=indexedDB.open('brass-reports',1);r.onsuccess=()=>y(r.result)}),s=d.transaction('items','readwrite').objectStore('items');const mk=(i,m,sent)=>s.put({id:'r-old-pile-'+i,n:1,app:'old',device:'x',kind:'error',ref:'error/'+m,sig:'error: '+m,detail:{message:m,at:['a','at b']},when:1000+i,sent});for(let i=0;i<30;i++)mk(i,'made up, time -0.'+(100+i),0);mk(40,'another fault',0);mk(41,'made up, time -0.9',5);await new Promise(r=>setTimeout(r,400))})()")
+        await pg.reload(); await pg.wait_for_timeout(1500)
+        n = await ev(pg, "(async()=>(await Reports.all()).map(r=>r.n+(r.sent?'s':'')).sort().join())()")
+        ok('an old pile of one fault is put together', n == '1,1s,30', n)
         # slurs whose ends are on other lines
         ok('a slur across a whole line can be drawn', await ev(pg, "(()=>{const s=JSON.parse(JSON.stringify(Music.demo()));Music.finger(s,{inst:'trumpet',src:'auto',oct:'auto',read:'auto'});s.bars[3].notes[0].si=2;s.bars[5].notes[0].se=3;s.bars[6].notes[0].ss=2;return s.bars.map((_,i)=>Engrave.line(s,[i],400,8,{})).every(l=>l.ops.length)})()"))
         await b.close()
@@ -460,6 +465,14 @@ async def main():
         await pg.click('#go')
         n = await ev(pg, "(()=>{let n=0;const f=Sound.hit;Sound.hit=()=>n++;const t={b:2,k:['sn'],h:[[4,0]]},T={W:x=>x,T:x=>x,level:()=>0},p={k:0,T,t:{set:{inst:'kit'}}},go=x=>{n=0;voice(p,'perc',{t:0,n:x,head:x},48,Sound.now(),.5/24);return n};const r=[go(t),go({...t,trem:3})];Sound.hit=f;return r})()")
         ok('a drum roll is a roll', n == [1, 16], n)
+        await b.close()
+
+        # a score cut into cards opens without being taken for a picture
+        b, pg = await fresh()
+        await pg.set_input_files('#file', H + '/data/cards/ms_rnd1_cards.pdf')
+        ok('a score cut into cards opens', await until(pg, "view==='play'&&rec.id!=='demo'", 30) and await ev(pg, 'song.bars.length') == 32, await ev(pg, 'song.bars.length'))
+        await pg.wait_for_timeout(3500)
+        ok('and sends no report about it', await ev(pg, "(async()=>(await Reports.all()).length)()") == 0, await ev(pg, "(async()=>(await Reports.all()).map(r=>r.sig))()"))
         await b.close()
 
         # a full score whose staves are not joined at the left, scanned a little askew
