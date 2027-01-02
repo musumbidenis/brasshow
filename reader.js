@@ -1800,7 +1800,11 @@
           const d = Math.min(Math.abs(v.x - q.b.x0), Math.abs(v.x - q.b.x1));
           if (d > S * 0.28) continue;
           if (q.cy < v.y0 - S * 0.7 || q.cy > v.y1 + S * 0.7 || v.y1 - v.y0 < S * 1.5) continue;
-          const e = Math.min(Math.abs(q.cy - v.y0), Math.abs(q.cy - v.y1));
+          let e = Math.min(Math.abs(q.cy - v.y0), Math.abs(q.cy - v.y1));
+          /* a stem that goes up stands at the right of its note, one that goes down at the left. The stem on the other side is
+             the next note's, when the two are printed close together */
+          const up = q.cy - v.y0 > v.y1 - q.cy;
+          if (up !== Math.abs(v.x - q.b.x1) < Math.abs(v.x - q.b.x0)) e += S * 3;
           if (!b || e < b.e) b = { v, d, e };
         }
         if (b && q.c !== 'headWhole')
@@ -1815,6 +1819,38 @@
             ) || { stem: b.v }
           ).stem;
       }
+      /* two players on one staff, their notes one over the other and touching: the upper note has the stem that goes up, the lower one
+         the stem that goes down, even where the two stems seem to run through both notes */
+      for (const a of heads)
+        for (const z of heads) {
+          if (a.cy >= z.cy || Math.abs(a.x - z.x) > S * 0.4 || z.cy - a.cy > S * 1.8) continue;
+          if (a.c === 'headWhole' || z.c === 'headWhole') continue;
+          if (
+            heads.some(
+              h => h !== a && h !== z && Math.abs(h.x - a.x) < S * 0.6 && Math.abs(h.cy - a.cy) < S * 4,
+            )
+          )
+            continue;
+          const at = beside(Math.min(a.b.x0, z.b.x0), Math.max(a.b.x1, z.b.x1)),
+            R = at.find(
+              v =>
+                Math.abs(v.x - a.b.x1) < S * 0.28 &&
+                a.cy - v.y0 > S * 1.8 &&
+                v.y1 > a.cy - S * 0.7 &&
+                v.y1 < z.cy + S * 0.8,
+            ),
+            L = at.find(
+              v =>
+                Math.abs(v.x - z.b.x0) < S * 0.28 &&
+                v.y1 - z.cy > S * 1.8 &&
+                v.y0 < z.cy + S * 0.7 &&
+                v.y0 > a.cy - S * 0.8,
+            );
+          if (R && L && R !== L) {
+            a.stem = R;
+            z.stem = L;
+          }
+        }
       // barlines
       const lines = V.filter(
         v =>
@@ -1907,7 +1943,10 @@
       for (const q of heads.concat(twins).sort((a, b) => a.x - b.x)) {
         const e = ev.find(
           e =>
-            (q.stem && e.stem === q.stem) ||
+            (q.stem &&
+              e.stem === q.stem &&
+              /* the same note twice, side by side, is two notes */
+              !e.all.some(a => a.p === q.p && Math.abs(a.x - q.x) > S * 0.8)) ||
             (Math.abs(e.x - q.x) < S * 0.45 &&
               (!q.stem || !e.stem || DIR(q) === e.dir) &&
               (q.c === 'headWhole') === (e.h.c === 'headWhole')),
@@ -1936,6 +1975,23 @@
             const lev = [];
             for (const m of beams) {
               if (m.x0 - S * 0.3 > v.x || m.x1 + S * 0.3 < v.x) continue;
+              /* a short piece of a beam belongs to one stem, the one that it touches, not to a near neighbour too */
+              if (m.x1 - m.x0 < S * 1.15) {
+                const far = x => Math.min(Math.abs(x - m.x0), Math.abs(x - m.x1)),
+                  d = far(v.x);
+                if (
+                  d > S * 0.1 &&
+                  ev.some(
+                    o =>
+                      o.stem &&
+                      o.stem !== v &&
+                      o.stem.y0 < m.y(v.x) + S * 0.5 &&
+                      o.stem.y1 > m.y(v.x) - S * 0.5 &&
+                      far(o.stem.x) < d - S * 0.08,
+                  )
+                )
+                  continue;
+              }
               if (
                 m.x1 - m.x0 < S * 3.4 &&
                 m.x1 - m.x0 > S * 1.35 &&

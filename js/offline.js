@@ -34,31 +34,45 @@ if (
       off.textContent = 'Saving the app for use without internet…';
       W.addEventListener('message', e => {
         if (e.data === 'new') {
-          /* straight away if nothing has been started, otherwise when the player is ready */ if (
-            !touched &&
-            !playing &&
-            !document.querySelector('dialog[open]')
-          )
-            location.reload();
-          else toast('A new version is ready.', 3600000, () => location.reload(), 'Use it');
+          /* straight away if nothing has been started, otherwise when the player is ready, and by itself the next time
+             My music is open and nobody has touched it for a while */
+          if (!touched && free()) return location.reload();
+          if (!waiting) toast('A new version is ready.', 3600000, () => location.reload(), 'Use it');
+          waiting = true;
         }
         if (e.data === 'ready') off.textContent = 'Ready to use without internet.';
         if (e.data === 'partial')
           off.textContent =
             'Not fully saved for use without internet. Open the app again with a connection to finish.';
       });
-      let touched = false;
-      addEventListener('pointerdown', () => (touched = true), { once: true, capture: true });
-      addEventListener('keydown', () => (touched = true), { once: true, capture: true });
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden)
+      let touched = 0,
+        waiting = false;
+      const free = () =>
+          !playing &&
+          !atWork &&
+          !PR.F &&
+          !PR.hold &&
+          !document.querySelector('dialog[open]') &&
+          !$('hq').value,
+        ask = () =>
           W.ready.then(g => {
             g.update().catch(() => {});
-            if (g.active) g.active.postMessage('check');
+            if (g.active) g.active.postMessage({ page: PAGE });
           });
+      for (const t of ['pointerdown', 'keydown', 'wheel', 'touchmove'])
+        addEventListener(t, () => (touched = Date.now()), { capture: true, passive: true });
+      setInterval(() => {
+        if (waiting && view === 'home' && free() && Date.now() - touched > 4000) location.reload();
+      }, 1000);
+      /* a window that stays open all day also hears of a new version */
+      setInterval(ask, 1800000);
+      addEventListener('online', ask);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) ask();
       });
       await W.register('sw.js');
       const g = await W.ready;
+      ask();
       g.active.postMessage({
         stock: [
           ...Sound.files().map(f => new URL(f, location.href).href),

@@ -688,7 +688,17 @@ async function readAll(list, add, whole, seat) {
     logReading(r);
   }
 }
-async function readPdf(F, opt, say, D) {
+/* how many files are being read now. The app does not change to a new version in the middle of it */
+let atWork = 0;
+const readPdf = async (...a) => {
+  atWork++;
+  try {
+    return await readPdfFile(...a);
+  } finally {
+    atWork--;
+  }
+};
+async function readPdfFile(F, opt, say, D) {
   const lib = F.pdf ? await pdfjs() : { OPS: {} },
     was = !D && looked.get(F),
     d = D ? D.doc : was ? was.doc : await openFile(F),

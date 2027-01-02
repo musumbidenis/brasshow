@@ -116,6 +116,15 @@ async function stock(list, to) {
 }
 self.addEventListener('message', e => {
   if (e.data === 'check') e.waitUntil(update());
+  /* a page says which version it is. It may have missed the news, or another window may have fetched the new version */
+  if (e.data && e.data.page)
+    e.waitUntil(
+      update().then(async () => {
+        const r = await (await caches.open(CORE)).match(url('./')),
+          v = r && ((await r.text()).match(/data-v="([^"]+)"/) || [])[1];
+        if (v && v !== e.data.page && e.source) e.source.postMessage('new');
+      }),
+    );
   if (e.data && e.data.stock) e.waitUntil(stock(e.data.stock, e.source));
 });
 self.addEventListener('fetch', e => {
