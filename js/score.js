@@ -24,8 +24,6 @@ function setMode() {
     'aria-label',
     trackName(tr()) + (tab === 'my' ? ', alone. Choose another instrument' : ', alone'),
   );
-  const q = $('horn').querySelector('.scale');
-  if (q) q.setAttribute('viewBox', page() ? '104 0 172 46' : '0 0 424 46');
   $('near').hidden = !band() || tab === 'my';
   $('full1').hidden = tab !== 'my' && !roomy();
   $('stage').title = focus ? 'Show the whole page' : 'Show the instrument larger';

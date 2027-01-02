@@ -14,12 +14,16 @@ const brace=(x,a,b)=>tube(`M${x} ${a}V${b}`,3.4,'s');
 const ring=(x,y,h=10)=>`<rect x="${x-3.500}" y="${y-h/2}" width="7" height="${h}" rx="1.500" fill="url(#gc)" stroke="#5a360a" stroke-width=".8"/>`;
 /* three pistons; x of the first, spacing, top and bottom of the casing */
 const pistons=(x,dx,top,bot,w=19)=>[0,1,2].map(k=>{ const X=x+k*dx; return `<g class="pis" data-v="${k+1}"><rect x="${X-1.800}" y="${top-22}" width="3.600" height="28" fill="url(#gv)"/><rect x="${X-9}" y="${top-28}" width="18" height="7" rx="3" fill="url(#gv)" stroke="#3f4d53" stroke-width="1"/><ellipse class="pearl" cx="${X}" cy="${top-28}" rx="7.500" ry="2.300"/></g><rect x="${X-w/2}" y="${top}" width="${w}" height="${bot-top}" rx="2" fill="url(#gc)" stroke="#5a360a" stroke-width="1"/><rect x="${X-w/2-1}" y="${top-3}" width="${w+2}" height="7" rx="2" fill="url(#gv)" stroke="#3f4d53" stroke-width=".8"/><rect x="${X-w/2-1}" y="${bot-4}" width="${w+2}" height="8" rx="2" fill="url(#gv)" stroke="#3f4d53" stroke-width=".8"/>`; }).join('');
-const X1=118,STEP=24;                      // hand brace in 1st position, distance between positions
+const X1=96,STEP=44;                       // the hand brace in 1st position, and the way from one position to the next
 const art={
- trombone(){ return `<svg viewBox="0 0 424 176" role="img" aria-label="Slide trombone">
-  ${tube('M100 112V92M128 92H52A23 23 0 0 1 52 46H150',9)}${bellR(148,46,272,41,4.700)}${brace(74,46,92)}${brace(134,48,110)}${ring(100,92,14)}${ring(56,46,13)}${ring(56,92,13)}
-  ${tube('M92 114H246',5.500,'s')}${tube('M34 148H246',5.500,'s')}${mouth(16,148)}${brace(96,114,148)}${ring(96,148,12)}${ring(96,114,12)}
-  <g class="slide">${tube(`M${X1-6} 114H252A17 17 0 0 1 252 148H${X1-6}`,8.500)}${brace(X1,114,148)}${ring(X1,114,13)}${ring(X1,148,13)}${ring(246,114,13)}${ring(246,148,13)}<path class="ptr" d="M${X1-7} 160h14l-7 11z"/></g></svg>`; },
+ /* one drawing: the slide runs over a ruler with the seven positions, and its pointer stands on the one being played */
+ trombone(){ return `<svg viewBox="0 0 484 172" role="img" aria-label="Slide trombone">
+  ${tube('M78 88V68M104 68H46A17 17 0 0 1 46 34H170',8)}${bellR(166,34,318,31,4.400)}${brace(128,34,80)}${brace(66,34,68)}${ring(48,34,12)}${ring(48,68,12)}
+  <g class="places">${[0,1,2,3,4,5,6].map(k=>`<path d="M${X1+k*STEP} 80V134"/>`).join('')}</g>
+  ${tube('M70 88H'+(X1+4),5.200,'s')}${tube('M30 116H'+(X1+4),5.200,'s')}${mouth(12,116)}${brace(76,88,116)}${ring(76,88,11)}${ring(76,116,11)}
+  <g class="inner">${[88,116].map(y=>`<rect x="${X1}" y="${y-3.800}" width="1" height="7.600" fill="#4d2f08"/><rect x="${X1}" y="${y-2.600}" width="1" height="5.200" fill="#a9b9bf"/><rect x="${X1}" y="${y-1.900}" width="1" height="1.800" fill="#fff"/>`).join('')}</g>
+  <g class="slide">${tube(`M${X1-5} 88H${X1+92}A14 14 0 0 1 ${X1+92} 116H${X1-5}`,8)}${brace(X1,88,116)}${ring(X1,88,13)}${ring(X1,116,13)}${ring(X1+86,88,12)}${ring(X1+86,116,12)}<path class="ptr" d="M${X1-1.800} 88h3.600V126h6.200l-8 11-8-11h6.200z"/></g>
+  <g class="ruler"></g></svg>`; },
  trumpet(){ return `<svg viewBox="0 0 424 176" role="img" aria-label="Trumpet">
   ${tube('M176 128H118A27 27 0 0 1 118 74H300',9)}${bellR(292,74,404,43,4.700)}
   ${tube('M34 90H306A19 19 0 0 1 306 128H250',7.500)}${mouth(16,90)}${ring(60,90,12)}${ring(286,90,12)}${ring(286,128,12)}${brace(142,90,128)}
@@ -59,11 +63,16 @@ const SAME={rim:'sn',ho:'hh',hp:'hh',tr:'tb',cb:'tb',cl:'tb'};
 /* one copy of the metal colours for every drawing on the page */
 function shades(){ if(document.getElementById('gb')) return; const d=document.createElement('div'); d.style.cssText='position:absolute;width:0;height:0;overflow:hidden'; d.innerHTML='<svg width="0" height="0" aria-hidden="true">'+defs+'</svg>'; document.body.append(d); }
 function mount(el,inst){ shades(); const I=Music.INST[inst]; el.innerHTML=art[I.art](); el.dataset.inst=I.art; const kind=I.kind, bar=document.createElement('div'); if(kind==='keys'||kind==='none'||kind==='perc'){ if(kind==='keys'){ bar.innerHTML=chart(I.sys); el.append(bar.firstElementChild); } const all=[...el.querySelectorAll('[data-h]')]; let was=null,tm=0; const has=new Set(all.map(x=>x.dataset.h)); return {kind,set(f){ if(f===was&&kind!=='perc') return; was=f; let on; if(kind==='keys') on=f&&f.slice(0,2)==='k:'?f.slice(2).split(' '):[]; else if(kind==='none') on=f==='n'?['n']:[]; else { on=(f||[]).map(k=>has.has(k)?k:SAME[k]&&has.has(SAME[k])?SAME[k]:has.has('sn')?'sn':[...has][0]); clearTimeout(tm); if(on.length&&this.live) tm=setTimeout(()=>all.forEach(x=>x.classList.remove('on')),130); } all.forEach(x=>x.classList.toggle('on',on.includes(x.dataset.h))); }}; }
-  const byValve=kind==='slide'&&Music.numbers(inst)==='valve';
-  if(kind==='slide'&&!byValve) bar.innerHTML=`<svg class="scale" viewBox="0 0 424 46" aria-hidden="true"><path d="M${X1} 12H${X1+6*STEP}" class="rule"/>${[1,2,3,4,5,6,7].map(p=>`<g class="pos" data-p="${p}" transform="translate(${X1+(p-1)*STEP} 0)"><path d="M0 5V19" class="rule"/><circle cy="32" r="10.500"/><text y="37" text-anchor="middle">${p}</text></g>`).join('')}</svg>`;
-  else bar.innerHTML=`<div class="keys">${(I.four?[1,2,3,4]:[1,2,3]).map(v=>`<span data-v="${v}"${v===4?' class="v4" hidden':''}>${v}</span>`).join('')}</div>`;
+  if(kind==='slide'){
+    /* the same seven places; only their names differ: 1 to 7, or the valves that lower the note as far */
+    const byValve=Music.numbers(inst)==='valve', names=byValve?['0','2','1','1-2','2-3','1-3','1-2-3']:['1','2','3','4','5','6','7'];
+    el.querySelector('.ruler').innerHTML=names.map((t,k)=>`<g class="pos" data-p="${k+1}" transform="translate(${X1+k*STEP} 153)"><rect x="${-(t.length>1?6+t.length*5.200:13)}" y="-14" width="${2*(t.length>1?6+t.length*5.200:13)}" height="28" rx="14"/><text y="6.500" text-anchor="middle"${t.length>3?' class="l"':''}>${t}</text></g>`).join('');
+    const tag=document.createElement('span'); tag.className='posn'; el.append(tag);
+    const slide=el.querySelector('.slide'), inner=el.querySelector('.inner'), P=[...el.querySelectorAll('.pos')]; let was=null;
+    return {kind,set(f,ms=130){ if(f===was) return; was=f; const p=+String(f??'').split('|')[0]||0; if(p){ slide.style.transitionDuration=inner.style.transitionDuration=ms+'ms'; slide.style.transform=`translateX(${(p-1)*STEP}px)`; inner.style.transform=`translateX(${X1}px) scaleX(${(p-1)*STEP+1}) translateX(${-X1}px)`; } tag.textContent=p?names[p-1]:''; P.forEach(x=>x.classList.toggle('on',+x.dataset.p===p)); const on=P.find(x=>+x.dataset.p===p); if(on) on.parentNode.append(on); }};
+  }
+  bar.innerHTML=`<div class="keys">${(I.four?[1,2,3,4]:[1,2,3]).map(v=>`<span data-v="${v}"${v===4?' class="v4" hidden':''}>${v}</span>`).join('')}</div>`;
   el.append(bar.firstElementChild);
-  let shown=null; return {kind,set(f,ms=90){ if(f===shown) return; shown=f; if(kind==='slide'){ const [a,b]=String(f??'').split('|'), p=+a||0; if(byValve) el.querySelectorAll('.keys span').forEach(x=>x.classList.toggle('on',(b||'').includes(x.dataset.v))); const g=el.querySelector('.slide'); if(p){ g.style.transitionDuration=ms+'ms'; g.style.transform=`translateX(${(p-1)*STEP}px)`; } el.querySelectorAll('.pos').forEach(x=>x.classList.toggle('on',+x.dataset.p===p)); }
-    else { const on=f===null||f===undefined?'':f; el.querySelectorAll('.pis,.keys span,.pad').forEach(x=>x.classList.toggle('on',on.includes(x.dataset.v))); const q=el.querySelector('.v4'); if(q&&on.includes('4')) q.hidden=false; el.classList.toggle('open',f==='0'); } } }; }
+  let shown=null; return {kind,set(f,ms=90){ if(f===shown) return; shown=f; { const on=f===null||f===undefined?'':f; el.querySelectorAll('.pis,.keys span,.pad').forEach(x=>x.classList.toggle('on',on.includes(x.dataset.v))); const q=el.querySelector('.v4'); if(q&&on.includes('4')) q.hidden=false; el.classList.toggle('open',f==='0'); } } }; }
 root.Instrument={mount};
 })(window);

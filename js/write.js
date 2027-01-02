@@ -55,6 +55,8 @@ function openWrite() {
       while (!all.every(s => s.bars.slice(-4).length === 4 && s.bars.slice(-4).every(Compose.empty)))
         all.forEach(s => Compose.more(s));
   }
+  /* a phone held sideways has room for the music or the tools, so the music comes first */
+  if (land()) wTab = '';
   const none = song.bars.every(b => b.notes.every(n => n.r)),
     b = none || !at ? 0 : Math.min(song.bars.length - 1, at.i),
     j = at && song.bars[b].notes[at.j] ? at.j : 0;
@@ -400,7 +402,7 @@ function wAct(a) {
     return drawWrite();
   }
   if (W.bars && a !== 'bars') {
-    if (/^(up|down)$/.test(a)) return wBars(a);
+    if (/^o?(up|down)$/.test(a)) return wBars(a);
     if (a === 'del' || a === 'rest') return wBars('clear');
     if (/^a-?\d$/.test(a)) return wBars('acc', +a.slice(1));
     if (a === 'prev' || a === 'next') {
@@ -468,8 +470,9 @@ function wAct(a) {
     return;
   }
   if (a === 'bars') {
-    W.bars = W.bars ? null : { a: W.i, z: W.i };
-    return drawWrite();
+    /* the whole bar; its ends can be dragged. Once more lets go of it */
+    W.bars = W.bars && !('ja' in W.bars) ? null : { a: W.i, z: W.i, free: 1 };
+    return drawWrite(true);
   }
   if (a === 'tie' && W.typing && T && !drums())
     return writeNote(W, { d: stepOf(T), al: T.n.a + altShift(T) }, T.n);
@@ -805,15 +808,11 @@ function drawWrite(see) {
   $('wPart').hidden = !written();
   $('wUndo').disabled = !W.un.length;
   $('wRedo').disabled = !W.re.length;
-  $('wHow').textContent = whereText();
   drawTools(T);
   ends();
   if (!W.typing && !W.bars && T && !T.n.r && !drums()) handle(T, s);
   /* messages stand just above the tools */
-  $('wMain').style.setProperty(
-    '--wf',
-    $('wMain').getBoundingClientRect().bottom - $('wScroll').getBoundingClientRect().bottom + 'px',
-  );
+  /* messages stand just above the tools */
   document.body.style.setProperty(
     '--wb',
     innerHeight - $('wScroll').getBoundingClientRect().bottom + 10 + 'px',
@@ -868,12 +867,10 @@ function marksOn(r, s) {
   const g = D.at[W.i + ':' + W.j],
     H = D.hits.find(q => q.i === W.i && q.j === W.j);
   if (!g || !H) return t;
-  if (W.typing) {
-    const n = wAt(),
-      x = n.full ? D.boxes[W.i].n0 : H.x0;
-    t += `<rect class="wcur" x="${x - 0.2 * s}" y="${y0}" width="${2.2 * s}" height="${h}" rx="3"/><path class="wcl" d="M${x - 0.2 * s} ${y0}V${y0 + h}"/>`;
-  } else
-    t += `<rect class="wsel" x="${g.cx - 1.3 * s}" y="${y0}" width="${2.6 * s}" height="${h}" rx="4"/><g class="wlit">${Engrave.heads(D, W.i, W.j, s)}</g>`;
+  /* a soft round light behind what is chosen */
+  const halo = (x, y) => `<circle class="whalo" cx="${x}" cy="${y}" r="${1.75 * s}"/>`;
+  if (W.typing) t += halo(g.cx, (D.top + D.bot) / 2) + `<path class="wcl" d="M${g.cx} ${y0}V${y0 + h}"/>`;
+  else t += halo(g.cx, g.y ?? (D.top + D.bot) / 2) + `<g class="wlit">${Engrave.heads(D, W.i, W.j, s)}</g>`;
   return t;
 }
 /* the chosen note can be pulled up and down */
@@ -919,14 +916,19 @@ function handle(T, s) {
 }
 /* keep the place where the writing goes on in sight */
 function wSee() {
-  const k = wL.rows.findIndex(r => r.ix.includes(W.bars ? W.bars.z : W.i)),
-    el = $('wLines').children[k],
-    S = $('wScroll');
+  const k = wL.rows.findIndex(r => r.ix.includes(W.bars ? W.bars.z : W.i));
+  inSight($('wLines').children[k]);
+}
+function inSight(el, top) {
+  const S = $('wScroll');
   if (!el) return;
-  const a = el.offsetTop - S.offsetTop,
-    z = a + el.offsetHeight;
-  if (a < S.scrollTop + 4) S.scrollTop = Math.max(0, a - 6);
-  else if (z > S.scrollTop + S.clientHeight - 4) S.scrollTop = z - S.clientHeight + 6;
+  const a = el.getBoundingClientRect().top - S.getBoundingClientRect().top + S.scrollTop,
+    h = el.offsetHeight,
+    /* the tab that closes the piano lies over the corner */
+    low = S.clientHeight - (keysOn() ? 22 : 0);
+  if (a >= S.scrollTop - 1 && a + Math.min(h, low) <= S.scrollTop + low + 1) return;
+  S.scrollTop =
+    top || a < S.scrollTop || h > low - 6 ? Math.max(0, a - (h > low - 6 ? 0 : 6)) : a + h - low + 6;
 }
 /* the note nearest to a point on the screen, and how high on the staff the point is */
 function noteUnder(cx, cy) {
@@ -959,15 +961,9 @@ $('wLines').onclick = e => {
   /* the page stays with the note that is being put right */
   if (playing) W.follow = false;
   if (e.shiftKey) {
-    const S = W.bars && W.bars.free ? W.bars : { a: W.i, ja: W.j };
-    W.bars = { a: S.a, ja: S.ja, z: i, jz: j, free: 1 };
-    return drawWrite();
-  }
-  if (W.bars && !W.bars.free) {
-    /* the first tap chooses a bar, the next one stretches to it */
-    const { a, z } = spanOf();
-    W.bars = a === z && i !== a && W.bars.on ? { a, z: i } : { a: i, z: i, on: 1 };
-    wPlace(Math.min(W.bars.a, W.bars.z));
+    const S = W.bars || { a: W.i, ja: W.j };
+    /* a whole bar stretches by whole bars */
+    W.bars = 'ja' in S ? { a: S.a, ja: S.ja, z: i, jz: j, free: 1 } : { a: S.a, z: i, free: 1 };
     return drawWrite();
   }
   const here = !W.bars && W.typing && W.i === i && W.j === j;
@@ -1002,7 +998,7 @@ function drawMarks() {
     o.innerHTML = marksOn(r, wL.s);
     if (w) o.append(w);
   });
-  $('wHow').textContent = whereText();
+  sayWhere();
   ends();
 }
 /* a handle at each end of what is chosen */
@@ -1088,6 +1084,7 @@ for (const id of ['wA', 'wZ']) {
 let wNow = null;
 function paintWrite() {
   if (view !== 'write' || !wL) return;
+  wClock();
   const e = playing && TL.ev[evAt(tick + 0.05 / spt())],
     id = e ? e.i + ':' + e.j : '';
   if (id === wNow) return;
@@ -1106,9 +1103,7 @@ function paintWrite() {
     `<g class="wn"><rect x="${g.cx - 1}" y="${D.top - 1.6 * s}" width="2.2" height="${D.bot - D.top + 3.2 * s}"/></g>`,
   );
   if (!W.follow) return;
-  const S = $('wScroll'),
-    a = el.offsetTop - S.offsetTop;
-  if (a < S.scrollTop || a + el.offsetHeight > S.scrollTop + S.clientHeight) S.scrollTop = a - 6;
+  inSight(el, true);
 }
 function writeIcon() {
   $('wGo').innerHTML = playing

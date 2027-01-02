@@ -403,7 +403,7 @@ const sub = () => {
 $('sysBtn').onclick = () => $('setupBtn').click();
 const tempoText = () => {
   $('pct').innerHTML = `${set.pct}%<small>${Math.round((base() * set.pct) / 100)} bpm</small>`;
-  $('wPct').textContent = set.pct + '%';
+  $('wPct').innerHTML = `${Math.round((base() * set.pct) / 100)}<small>BPM</small>`;
 };
 /* the phone's back button closes what is open instead of leaving the app */
 const backs = {};

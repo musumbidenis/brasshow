@@ -778,6 +778,8 @@
         const P = slides(n.snd, I.base);
         n.fg = n.held ? was : (n.f && n.f.valve) || valves(n.snd, I) || (P.length ? V[P[0] - 1] : null);
         was = n.fg;
+        /* the slide goes to the place that has this name, where the note is found as well */
+        if (V.includes(n.fg)) n.sl = String(V.indexOf(n.fg) + 1);
       });
     }
     return song;

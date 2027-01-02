@@ -13,19 +13,26 @@ const toolPic = (() => {
   return { B, over, text };
 })();
 const TABS = [
-  ['sign', 'Signs'],
-  ['loud', 'Loudness and speed'],
-  ['bar', 'Bars and repeats'],
-  ['key', 'Key, time and clef'],
-  ['note', 'More notes'],
+  ['basic', 'Basics'] /* the left panel, as a tab where there is no room for it */,
+  ['bar', 'Bars'],
+  ['note', 'Notes'],
+  ['rep', 'Repeats'],
+  ['loud', 'Dynamics'],
+  ['sign', 'Performance'],
 ];
+/* the left panel: lengths, sharps and flats, and the rest */
+const BASIC = [
+  ['b1', 'b2', 'b4', 'b8', 'b16', 'b32'],
+  ['a1', 'a-1', 'a0', 'enh'],
+  ['tie', 'slur', 'dot', 'trip', 'rest', 'del'],
+];
+const inner = s => s.replace(/^<svg[^>]*>|<\/svg>$/g, '');
 const TOOLS = (() => {
   const { B, over, text } = toolPic,
     /* id, group, name, other words people use for it, picture, key */
     T = (id, tab, name, words = '', pic = '', key = '') => ({ id, tab, name, words, pic, key }),
     US = { 1: 'whole', 2: 'half', 4: 'quarter', 8: 'eighth', 16: 'sixteenth', 32: 'thirty-second' },
-    len = b =>
-      T('b' + b, b === 32 ? 'note' : '', LEN.find(l => l[0] === b)[1], US[b] + ' note length', notePic(b));
+    len = b => T('b' + b, '', LEN.find(l => l[0] === b)[1], US[b] + ' note length', notePic(b));
   const K = { b16: '3', b8: '4', b4: '5', b2: '6', b1: '7' },
     dot = (y, r = 2) => `<circle cx="13" cy="${y}" r="${r}"/>`,
     ART = {
@@ -154,15 +161,53 @@ const TOOLS = (() => {
     ...[50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 160].map(x =>
       T('tmp-' + x, 'loud*', 'Speed ♩ = ' + x, 'tempo bpm'),
     ),
-    T('bars', '', 'Select this bar', 'choose', '', 'Shift B'),
-    T('add', 'bar', 'Add a bar before', 'insert', B('M6 7v20M20 7v20M13 13v8M9 17h8')),
-    T('addz', 'bar', 'Add a bar after', 'insert append', B('M6 7v20M20 7v20M13 13v8M9 17h8')),
-    T('cut', 'bar', 'Remove bars', 'delete', B('M6 7v20M20 7v20M9 17h8')),
-    T('copy', 'bar', 'Copy', '', B('M9 12h12v14H9zM5 21V8h12'), 'Ctrl C'),
-    T('paste', 'bar', 'Paste', '', B('M5 10h16v17H5zM10 7h6v5h-6zM13 16v7M10 20l3 3 3-3'), 'Ctrl V'),
+    T('add', 'bar', 'Add a bar before', 'insert', B('M13 7v20M22 7v20M13 10h9M13 24h9M5 13v8M1 17h8')),
+    T('addz', 'bar', 'Add a bar after', 'insert append', B('M4 7v20M13 7v20M4 10h9M4 24h9M21 13v8M17 17h8')),
+    T('cut', 'bar', 'Remove bars', 'delete', B('M6 7v20M20 7v20M10 14l6 6M16 14l-6 6')),
+    T('wipe', 'bar', 'Clear the bar', 'empty erase', B('M5 8h16M5 13h16M5 18h16M5 23h16M7 27L20 5', 1.6)),
+    T('m-clef', 'bar', 'Clef', 'treble bass', wPic(wGlyph('gClef', 7, 21, 4.5))),
+    T(
+      'm-time',
+      'bar',
+      'Time signature',
+      'meter',
+      wPic(
+        '<text x="13" y="16" font-size="15" font-weight="800" font-family="Georgia,serif" text-anchor="middle">4</text><text x="13" y="29" font-size="15" font-weight="800" font-family="Georgia,serif" text-anchor="middle">4</text>',
+      ),
+    ),
+    T(
+      'm-key',
+      'bar',
+      'Key signature',
+      'sharps flats',
+      wPic(wGlyph('sharp', 2, 14, 6.4) + wGlyph('sharp', 10, 20, 6.4) + wGlyph('sharp', 18, 12, 6.4)),
+    ),
+    T(
+      'm-tempo',
+      'bar',
+      'Speed',
+      'tempo bpm',
+      wPic(
+        wGlyph('headBlack', 1, 25, 5.2) +
+          '<path d="M6.600 24V9" stroke="currentColor" stroke-width="1.200"/><text x="18" y="24" font-size="10" font-weight="700" text-anchor="middle">=90</text>',
+        30,
+      ),
+    ),
+    T(
+      'm-pick',
+      'bar',
+      'Pick-up bar',
+      'upbeat anacrusis',
+      wPic(
+        '<text x="17" y="15" font-size="10.500" font-weight="700" text-anchor="middle">pick-</text><text x="17" y="26" font-size="10.500" font-weight="700" text-anchor="middle">up</text>',
+        34,
+      ),
+    ),
+    T('copy', 'note', 'Copy', '', B('M9 12h12v14H9zM5 21V8h12'), 'Ctrl C'),
+    T('paste', 'note', 'Paste', '', B('M5 10h16v17H5zM10 7h6v5h-6zM13 16v7M10 20l3 3 3-3'), 'Ctrl V'),
     T(
       'rs',
-      'bar',
+      'rep',
       'Repeat starts',
       'bar sign',
       wPic(
@@ -171,7 +216,7 @@ const TOOLS = (() => {
     ),
     T(
       're',
-      'bar',
+      'rep',
       'Repeat ends',
       'bar sign back',
       wPic(
@@ -190,6 +235,71 @@ const TOOLS = (() => {
     T('down', 'note', 'Down a step', 'lower', B('M13 8v18M6 19l7 7 7-7', 2.2), '↓'),
     T('oup', 'note', 'Octave up', 'higher 8', B('M13 28V14M7 19l6-6 6 6M7 7h12', 2.2), 'Shift ↑'),
     T('odown', 'note', 'Octave down', 'lower 8', B('M13 6v14M7 15l6 6 6-6M7 27h12', 2.2), 'Shift ↓'),
+    T(
+      'enh',
+      '',
+      'Same note, other name',
+      'enharmonic sharp flat',
+      wPic(wGlyph('flat', 3, 21, 7.4) + wGlyph('sharp', 14, 17, 7.4)),
+      'J',
+    ),
+    T(
+      'bars',
+      'note',
+      'Select this bar',
+      'choose',
+      B('M3 10V7h4M19 7h4v3M23 24v3h-4M7 27H3v-3M11 7h4M11 27h4M3 15v4M23 15v4', 2),
+      'Shift B',
+    ),
+    T(
+      'm-end',
+      'rep',
+      'Ending',
+      '1st 2nd volta',
+      wPic(
+        '<path d="M3 24V9h20" fill="none" stroke="currentColor" stroke-width="2"/><text x="11" y="23" font-size="12" font-weight="700" text-anchor="middle">1.</text>',
+      ),
+    ),
+    T(
+      'm-jump',
+      'rep',
+      'D.C., D.S., Coda, Fine',
+      'jump segno',
+      wPic(
+        '<text x="15" y="22" font-size="12.500" font-weight="800" font-style="italic" font-family="Georgia,serif" text-anchor="middle">D.S.</text>',
+        30,
+      ),
+    ),
+    T(
+      'longer',
+      '*',
+      'Longer',
+      'length double',
+      wPic(
+        '<g transform="translate(-3 3) scale(.9)">' +
+          inner(notePic(8)) +
+          '</g><path d="M21 20h8M26 17l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.700"/><g transform="translate(28 3) scale(.9)">' +
+          inner(notePic(4)) +
+          '</g>',
+        50,
+      ),
+      ']',
+    ),
+    T(
+      'shorter',
+      '*',
+      'Shorter',
+      'length half',
+      wPic(
+        '<g transform="translate(-5 3) scale(.9)">' +
+          inner(notePic(4)) +
+          '</g><path d="M19 20h8M24 17l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.700"/><g transform="translate(28 3) scale(.9)">' +
+          inner(notePic(8)) +
+          '</g>',
+        50,
+      ),
+      '[',
+    ),
     len(32),
   ].map(t => Object.assign(t, { key: t.key || K[t.id] || '' }));
 })();
@@ -217,6 +327,30 @@ function tool(id) {
   const t = toolOf(id);
   if (!t) return;
   const [k, v] = /^(art|trem|dyn|tmp|end|jump|key|time|clef)-(.+)$/.exec(id)?.slice(1) || [id];
+  if (/^m-/.test(id)) return menu(id.slice(2));
+  if (id === 'longer' || id === 'shorter') {
+    const b = W.pen.b * (id === 'longer' ? 0.5 : 2);
+    return b >= 1 && b <= 32 ? wAct('b' + b) : undefined;
+  }
+  if (id === 'wipe') {
+    const S = W.bars ? spanOf() : { a: W.i, z: W.i };
+    W.bars = { a: S.a, z: S.z };
+    wBars('clear');
+    W.bars = null;
+    return drawWrite(true);
+  }
+  if (id === 'enh') {
+    const T = target();
+    if (!T || T.n.r || drums()) return toast('Choose a note first: tap it.');
+    const v = viewBar(T.i).notes[T.j],
+      S7 = [0, 2, 4, 5, 7, 9, 11],
+      d = Compose.diat(v),
+      at = d => 12 * Math.floor(d / 7) + S7[((d % 7) + 7) % 7],
+      q = (v.a > 0 ? [1, -1] : [-1, 1])
+        .map(x => [d + x, at(d) + v.a - at(d + x)])
+        .find(x => Math.abs(x[1]) <= 1);
+    return q ? repitch(T, q[0], q[1]) : toast('This note has no other simple name.');
+  }
   if (!v && !/^(slur|trill|ferm|breath|loud|soft|rs|re)$/.test(k) && !KEEP_BARS.test(k)) return wAct(id);
   if (KEEP_BARS.test(k)) {
     /* without a choice: the bar, or for a copy the note, where we are */
@@ -386,146 +520,232 @@ function litNow(T) {
   if (!W.typing && !W.bars && T && !T.n.r && !drums()) L['a' + viewBar(W.i).notes[W.j].a] = 1;
   return L;
 }
-let wTab = mem.get('wTab') ?? 'sign';
-const toolBtn = (t, lit, word) =>
-  `<button data-w="${t.id}" aria-label="${t.name}" title="${t.name}${t.key ? ' (' + t.key + ')' : ''}"${/^(rest|del|prev|next|add|addz|cut|copy|paste|up|down|oup|odown)$/.test(t.id) ? '' : ` aria-pressed="${!!lit[t.id]}"`}>${t.pic}${word && !/^dyn-/.test(t.id) ? `<span>${t.name.replace(/^Loudness /, '')}</span>` : ''}</button>`;
-/* the lists in the panel */
-function lists(tab) {
+let wTab = mem.get('wTab') ?? 'basic';
+if (wTab && !TABS.some(t => t[0] === wTab)) wTab = 'basic';
+const toolBtn = (t, lit, cls = 'wt') =>
+  `<button class="${cls}" data-w="${t.id}" aria-label="${t.name}" title="${t.name}${t.key ? ' (' + t.key + ')' : ''}"${/^(m-|(rest|del|prev|next|add|addz|cut|wipe|copy|paste|up|down|oup|odown|enh|longer|shorter)$)/.test(t.id) ? (/^m-/.test(t.id) ? ' aria-haspopup="menu"' : '') : ` aria-pressed="${!!lit[t.id]}"`}>${t.pic}</button>`;
+/* what a menu offers: [value, words, in force] */
+function offers(k) {
   const { i, n } = spot(),
     b = song.bars[i],
-    pick = (id, lab, L, now) =>
-      `<label for="${id}">${lab}<select id="${id}">${L.map(o => `<option value="${o[0]}"${String(o[0]) === String(now ?? '') ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></label>`,
-    T = b.time.join('/'),
-    beat = beatOf(b),
-    beats = Math.round(Music.barLen(b) / beat),
-    C = Compose.cap(song, 0);
-  if (tab === 'loud')
-    return pick(
-      'wsTmp',
-      'Speed from here',
-      [...SPEEDS, ...[50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 160].map(x => [x, '♩ = ' + x])].concat(
-        typeof n.tmp === 'number' && n.tmp % 10 ? [[n.tmp, '♩ = ' + n.tmp]] : [],
-      ),
-      n.tmp,
-    );
-  if (tab === 'bar')
-    return (
-      pick('wsEnd', 'Ending', ENDINGS(b), b.volta ? Music.passes(b).join() : '') +
-      pick('wsNav', 'Jump signs', JUMPS, jumpOf(b))
-    );
-  if (tab === 'key')
-    return (
-      (drums()
-        ? ''
-        : pick(
-            'wsKey',
-            'Key from here',
+    L = (A, now) => A.map(([v, t]) => [v, t, String(v) === String(now ?? '')]);
+  if (k === 'key')
+    return [
+      'Key from here',
+      'wsKey',
+      drums()
+        ? []
+        : L(
             KEYS.map(k => [k, keyText(k)]),
             viewBar(i).key,
-          )) +
-      pick(
-        'wsTime',
-        'Time from here',
-        (TIMES.includes(T) ? TIMES : [T, ...TIMES]).map(t => [t, t]),
-        T,
-      ) +
-      (!drums() && !Music.readsIn(song, set) && !set.conc
-        ? pick(
-            'wsClef',
-            'Clef from here',
-            [
-              ['G', 'Treble'],
-              ['F', 'Bass'],
-            ].concat(/^C/.test(b.clef) ? [[b.clef, b.clef === 'C3' ? 'Alto' : 'Tenor']] : []),
-            b.clef,
-          )
-        : '') +
-      (i
-        ? ''
-        : pick(
-            'wsPick',
-            'Pick-up bar',
-            [
-              [0, 'No, a full bar'],
-              ...Array.from({ length: beats - 1 }, (_, k) => [(k + 1) * beat, many(k + 1, 'beat')]),
-            ].concat(C < Music.barLen(b) - 0.01 && C % beat ? [[C, 'As it is']] : []),
-            C < Music.barLen(b) - 0.01 ? C : 0,
-          ))
-    );
-  return '';
+          ),
+    ];
+  if (k === 'time')
+    return [
+      'Time from here',
+      'wsTime',
+      L(
+        TIMES.map(t => [t, t]),
+        b.time.join('/'),
+      ),
+    ];
+  if (k === 'clef')
+    return [
+      'Clef from here',
+      'clef',
+      L(
+        [
+          ['G', 'Treble clef'],
+          ['F', 'Bass clef'],
+        ],
+        b.clef,
+      ),
+    ];
+  if (k === 'tempo')
+    return [
+      'Speed from here',
+      'wsTmp',
+      L([...SPEEDS, ...[50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 160].map(x => [x, '♩ = ' + x])], n.tmp),
+    ];
+  if (k === 'pick') {
+    const B = song.bars[0],
+      beat = beatOf(B),
+      C = Compose.cap(song, 0);
+    return [
+      'Pick-up bar',
+      'wsPick',
+      L(
+        [
+          [0, 'No, a full bar'],
+          ...Array.from({ length: Math.round(Music.barLen(B) / beat) - 1 }, (_, k) => [
+            (k + 1) * beat,
+            many(k + 1, 'beat'),
+          ]),
+        ],
+        C < Music.barLen(B) - 0.01 ? C : 0,
+      ),
+    ];
+  }
+  if (k === 'end') return ['Ending', 'wsEnd', L(ENDINGS(b), b.volta ? Music.passes(b).join() : '')];
+  return ['Jump signs', 'wsNav', L(JUMPS, jumpOf(b))];
 }
+/* a small menu beside the button that opened it */
+let popBy = null;
+function pop(html, by) {
+  const d = $('wPop');
+  popBy = by;
+  d.firstChild.innerHTML = html;
+  d.style.left = d.style.top = '0';
+  d.showModal();
+  const R = (by || $('wPanel')).getBoundingClientRect(),
+    q = d.getBoundingClientRect();
+  d.style.left = Math.max(8, Math.min(innerWidth - q.width - 8, R.left + R.width / 2 - q.width / 2)) + 'px';
+  d.style.top =
+    (R.bottom + q.height + 12 < innerHeight ? R.bottom + 6 : Math.max(8, R.top - q.height - 6)) + 'px';
+  const on = d.querySelector('[aria-checked=true]');
+  if (on) {
+    on.scrollIntoView({ block: 'nearest' });
+    on.focus({ preventScroll: true });
+  }
+}
+function menu(k) {
+  const [name, id, L] = offers(k);
+  if (!L.length) return toast('Drums have no key.');
+  pop(
+    `<p>${name}</p>` +
+      L.map(
+        ([v, t, on]) =>
+          `<button role="menuitemradio" aria-checked="${on}" data-set="${id}" data-v="${v}">${t}</button>`,
+      ).join(''),
+    document.querySelector(`#write [data-w="m-${k}"]`),
+  );
+}
+$('wPop').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return e.target === $('wPop') && $('wPop').close();
+  const { set: id, v, w } = b.dataset;
+  $('wPop').close();
+  if (id === 'clef') tool('clef-' + v);
+  else if (id) setSign(id, v);
+  else if (w === 'undo' || w === 'redo') $(w === 'undo' ? 'wUndo' : 'wRedo').click();
+  else if (w === 'auto') wAct('auto');
+  else if (w) tool(w);
+};
+$('wPop').addEventListener('close', () => popBy && popBy.isConnected && popBy.focus({ preventScroll: true }));
 /* after every step: which tools are on, and what the chosen note carries */
 function drawTools(T) {
   const lit = litNow(T),
-    wide = roomy();
-  $('wBar').hidden = !!W.bars;
-  $('wBarTools').hidden = !W.bars;
-  /* on a small screen the keys make room while several notes are chosen */
-  $('wKeys').hidden = !keysOn() || (!!W.bars && !wide);
-  $('wPiano').setAttribute('aria-pressed', keysOn());
-  $('wLoop').setAttribute('aria-pressed', loop.on);
-  document.querySelectorAll('#write [data-w]').forEach(b => {
-    if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', !!lit[b.dataset.w]);
-  });
-  $('wBar')
-    .querySelectorAll('[data-w^=a],[data-w=tie]')
-    .forEach(b => (b.disabled = drums()));
-  document.querySelectorAll('#write .one').forEach(b => (b.hidden = W.typing || !!W.bars || !T || drums()));
-  $('wPaste').disabled = !clip;
-  if (wide || $('wtDlg').open) drawPanel(lit);
-  followBtn();
-}
-function drawPanel(lit = litNow(target())) {
-  const wide = roomy(),
-    open = wide ? wTab : wTab || 'sign';
-  $('wCat').innerHTML = TABS.map(
-    ([k, n]) =>
-      `<button role="tab" id="wt-${k}" data-tab="${k}" aria-selected="${k === open}" aria-controls="wPane">${n}</button>`,
-  ).join('');
-  const P = $('wPane'),
-    at = document.activeElement,
-    back = at && P.contains(at) ? at.id || `[data-w="${at.dataset.w}"]` : '',
-    off = P.scrollTop;
-  P.hidden = !open;
-  $('wPaneAt').hidden = !open;
-  P.innerHTML = open
-    ? TOOLS.filter(t => t.tab === open && !(drums() && /^(up|down|oup|odown|trill)$/.test(t.id)))
-        .map(t => toolBtn(t, lit, 1))
-        .join('') + lists(open)
-    : '';
-  P.scrollTop = off;
-  P.setAttribute('aria-labelledby', 'wt-' + open);
-  if (back) (back[0] === '[' ? P.querySelector(back) : $(back))?.focus({ preventScroll: true });
-  const on = TOOLS.filter(
-    t =>
-      lit[t.id] && /^(art-|trem-|dyn-|tmp-|end-|jump-|trill|breath|ferm|slur|loud|soft|rs|re|tie)/.test(t.id),
-  );
-  $('wNow').hidden = !on.length;
-  $('wNow').querySelector('h3').textContent = W.bars ? 'On the first chosen note' : 'Signs here';
-  $('wNow').querySelector('.pre').innerHTML = on
+    wide = roomy(),
+    open = wide && wTab === 'basic' ? 'bar' : wTab;
+  $('wCat').innerHTML = TABS.filter(t => !wide || t[0] !== 'basic')
     .map(
-      t =>
-        `<button data-w="${t.id}" aria-label="Take away: ${t.name}">${t.name}<span aria-hidden="true">✕</span></button>`,
+      ([k, n]) =>
+        `<button role="tab" id="wt-${k}" data-tab="${k}" aria-selected="${k === open}" aria-controls="wPane">${n}</button>`,
     )
     .join('');
+  const group = L => L.map(id => toolBtn(toolOf(id), lit)).join(''),
+    at = document.activeElement,
+    back = at && at.closest('#wBasic,#wPane') ? at.dataset.w : '',
+    P = $('wPane'),
+    off = P.scrollLeft;
+  if (wide) $('wBasic').innerHTML = BASIC.map(L => `<div class="wG">${group(L)}</div>`).join('');
+  $('wRow').hidden = !open;
+  P.innerHTML =
+    open === 'basic'
+      ? group(BASIC.flat())
+      : TOOLS.filter(t => t.tab === open)
+          .map(t => toolBtn(t, lit))
+          .join('');
+  P.scrollLeft = P.dataset.at === open ? off : 0;
+  P.dataset.at = open;
+  P.setAttribute('aria-labelledby', 'wt-' + open);
+  if (back) document.querySelector(`#write [data-w="${back}"]`)?.focus({ preventScroll: true });
+  document.querySelectorAll('#write .wt').forEach(b => {
+    const k = b.dataset.w;
+    if (drums() && /^(a-?\d|enh|tie|up|down|oup|odown|trill|m-key|m-clef)$/.test(k)) b.disabled = true;
+    if (k === 'paste') b.disabled = !clip;
+  });
+  /* what is in force here */
+  const on = TOOLS.filter(
+    t =>
+      lit[t.id] &&
+      /^(art-|trem-|dyn-|tmp-|end-|jump-|trill|breath|ferm|slur|loud|soft|rs|re$|tie)/.test(t.id),
+  );
+  $('wNow').hidden = !on.length;
+  $('wNow').innerHTML = on
+    .map(
+      t =>
+        `<button class="wt" data-w="${t.id}" aria-label="Take away: ${t.name}" title="${t.name}. Click to take it away">${t.pic || `<small>${t.name.replace('Speed ', '')}</small>`}</button>`,
+    )
+    .join('');
+  /* the piano and its quick tools */
+  $('wTouch').hidden = !keysOn();
+  const q = (id, cls) => toolBtn(toolOf(id), lit, 'ws');
+  $('wS1').innerHTML = ['longer', 'shorter', 'dot', 'rest', 'enh'].map(id => q(id)).join('');
+  $('wS2').innerHTML = ['prev', 'next'].map(id => q(id)).join('');
+  $('wS3').innerHTML =
+    q('bars') +
+    `<button class="ws" id="wDots" aria-label="More quick tools" aria-haspopup="menu">${wPic('<g fill="var(--accent)"><circle cx="5" cy="17" r="2.600"/><circle cx="13" cy="17" r="2.600"/><circle cx="21" cy="17" r="2.600"/></g>')}</button>`;
+  const v = T && !T.n.r && !drums() && !W.bars && viewBar(T.i).notes[T.j],
+    m = v ? 12 * (v.o + 1) + [0, 2, 4, 5, 7, 9, 11][Music.LET.indexOf(v.s)] + v.a : -1;
+  $('wKeys')
+    .querySelectorAll('[data-n]')
+    .forEach(k => k.classList.toggle('now', +k.dataset.n === m));
+  /* the player and the strip under it */
+  sayWhere();
+  $('wNam').textContent = rec.tracks[0].song.title || 'Untitled';
+  $('wInst').lastChild.textContent = band() ? written() : 'Instruments';
+  $('wLoop').setAttribute('aria-pressed', loop.on);
+  $('wMet').setAttribute('aria-pressed', metro);
+  $('wHear').hidden = !band();
+  $('wHear').innerHTML =
+    wPic(
+      '<path d="M3 13v8h5l7 6V7l-7 6zM19 12c3 3 3 7 0 10M22.500 8.500c5 5 5 12 0 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>',
+      29,
+    ).replace('height="34"', 'height="23"') + '<span>Band</span>';
+  $('wHear').setAttribute('aria-pressed', tab !== 'my');
+  $('wHear').setAttribute('aria-label', tab === 'my' ? 'Hear the whole band' : 'Hear this part alone');
+  $('wConc').hidden = drums() || !INST[set.inst].tc;
+  $('wConc').setAttribute('aria-pressed', !!V.conc);
+  $('wTouchB').setAttribute('aria-pressed', keysOn());
+  wClock(true);
+  followBtn();
 }
-/* the same pieces, in other places on a wide and on a small screen */
-function place2() {
-  const wide = roomy(),
-    put = (to, ...L) => $(to).append(...L.map($));
-  document.body.classList.toggle('roomy', wide);
-  if (wide) {
-    if ($('wtDlg').open) $('wtDlg').close();
-    put('wSide', 'wFind', 'wFoot', 'wNow');
-    put('wCatAt', 'wCat');
-    put('wPaneAt', 'wPane');
-  } else {
-    $('wKeys').before($('wFoot'));
-    put('wtBody', 'wFind', 'wNow', 'wCat', 'wPane');
+/* in words: the chosen note, or the chosen bars. A phone shows only which bar */
+function sayWhere() {
+  const say = whereText();
+  $('wHow2').textContent = say;
+  $('wHow').textContent = say.split(/[:,]/)[0].replace(' to ', '–').replace(' chosen', '');
+}
+/* time gone by, and the whole time */
+let wClk = 0;
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function wClock(now) {
+  if (!now && Date.now() - wClk < 200) return;
+  wClk = Date.now();
+  const k = spt();
+  $('wTime').innerHTML = `${mmss(TL.W(tick) * k)}<span> / ${mmss(TL.W(TL.total) * k)}</span>`;
+  const p = $('wProg');
+  p.max = TL.total;
+  if (document.activeElement !== p || playing) p.value = tick;
+  p.style.setProperty('--p', (100 * tick) / Math.max(1, TL.total) + '%');
+}
+$('wProg').oninput = () => {
+  const [a, b] = range(),
+    v = Math.max(a, Math.min(b - 1, +$('wProg').value));
+  rejoin(() => (tick = TL.ev[evAt(v)].t));
+  W.follow = true;
+  if (!playing) {
+    const e = TL.ev[evAt(tick)];
+    goTo(e.i, e.j);
   }
+  wClock(true);
+};
+function place2() {
+  document.body.classList.toggle('roomy', roomy());
   /* sideways on a phone there is one row for everything at the top */
   if (land()) $('wUndo').before($('wPlay'));
-  else $('wMid').after($('wPlay'));
+  else $('wTouch').after($('wPlay'));
 }
 addEventListener('resize', () => {
   if (view !== 'write') return;
@@ -536,45 +756,85 @@ const keysOn = () => {
   const k = mem.get('wPiano');
   return k ? k === '1' : !roomy() || matchMedia('(pointer:coarse)').matches || !!rec.made;
 };
-$('wPiano').onclick = () => {
+$('wTouchB').onclick = $('wTX').onclick = () => {
   mem.set('wPiano', keysOn() ? 0 : 1);
   drawWrite(true);
 };
-$('wBar').innerHTML = TOOLS.filter(t => !t.tab && t.id !== 'bars')
-  .map(t => toolBtn(t, {}))
-  .join('');
-const toolTap = e => {
+$('wPX').onclick = () => {
+  const k = wTab;
+  wTab = '';
+  mem.set('wTab', '');
+  drawWrite();
+  $('wt-' + k)?.focus({ preventScroll: true });
+};
+$('wConc').onclick = () => {
+  V.conc = V.conc ? 0 : 1;
+  mem.set('view', JSON.stringify(V));
+  rekey(rec.ks || 0);
+  wKeys();
+  drawWrite();
+};
+/* the name of a picture that was tapped, for those who cannot point at it first */
+let tipT = 0;
+function tip(t) {
+  if (!matchMedia('(hover:none)').matches) return;
+  $('wTip').textContent = t;
+  $('wTip').hidden = false;
+  clearTimeout(tipT);
+  tipT = setTimeout(() => ($('wTip').hidden = true), 1100);
+}
+$('write').addEventListener('click', e => {
   const b = e.target.closest('[data-w]'),
-    q = e.target.closest('[data-q]'),
     c = e.target.closest('[data-tab]');
   if (b) {
-    if (b.dataset.w === 'auto') wAct('auto');
-    else tool(b.dataset.w);
-    if (b.closest('#wqL')) found(true);
+    const t = toolOf(b.dataset.w);
+    if (t && !/^(m-|b\d|a-?\d|prev|next|bars)/.test(t.id)) tip(t.name);
+    tool(b.dataset.w);
   }
-  if (q) wBars(q.dataset.q);
   if (c) {
-    wTab = c.dataset.tab === wTab && roomy() ? '' : c.dataset.tab;
+    const k = c.dataset.tab;
+    wTab = k === wTab ? '' : k;
     mem.set('wTab', wTab);
-    drawPanel();
-    $('wt-' + c.dataset.tab).focus({ preventScroll: true });
+    drawWrite(true);
+    $('wt-' + k).focus({ preventScroll: true });
   }
+  if (e.target.closest('#wDots')) {
+    const row = (w, t, off, on) =>
+      `<button role="menuitem" data-w="${w}"${off ? ' disabled' : ''}${on === undefined ? '' : ` aria-checked="${!!on}"`}>${(toolOf(w) || {}).pic || ''}${t}</button>`;
+    pop(
+      row('auto', 'Auto-advance', false, W.auto) +
+        row('undo', 'Undo', !W.un.length) +
+        row('redo', 'Redo', !W.re.length) +
+        row('copy', 'Copy') +
+        row('paste', 'Paste', !clip) +
+        row('del', 'Delete'),
+      $('wDots'),
+    );
+  }
+});
+$('wFindB').onclick = $('wFind2').onclick = () => {
+  found(true);
+  $('wqDlg').showModal();
+  $('wq').focus();
 };
-$('write').addEventListener('click', toolTap);
-$('wtDlg').addEventListener('click', toolTap);
-for (const el of [$('write'), $('wtDlg')])
-  el.addEventListener('change', e => {
-    if (/^ws/.test(e.target.id)) {
-      const id = e.target.id;
-      setSign(id, e.target.value);
-      $(id)?.focus({ preventScroll: true });
-    }
-  });
-$('wAll').onclick = () => {
-  drawPanel();
-  $('wtDlg').showModal();
+$('wqDlg').onclick = e => {
+  const b = e.target.closest('[data-w]');
+  if (b) {
+    $('wqDlg').close();
+    tool(b.dataset.w);
+  } else if (e.target === $('wqDlg')) $('wqDlg').close();
 };
-$('wtDlg').addEventListener('close', () => found(true));
+$('wInst').onclick = () => $('wMore').click();
+$('wHome').onclick = () => show('home');
+$('wHear').onclick = () => {
+  tab = tab === 'my' ? (V.tiles ? 'stage' : 'score') : 'my';
+  setMode();
+  drawWrite();
+};
+$('wMet').onclick = () => {
+  metro = !metro;
+  drawWrite();
+};
 /* ---- find a tool ---- */
 const plainWord = s => s.toLowerCase().replace(/[^a-z0-9♯♭/ ]/g, ' ');
 function found(clear) {
@@ -609,11 +869,6 @@ $('wq').onkeydown = e => {
     e.preventDefault();
     const b = $('wqL').querySelector('button');
     if (b) b.click();
-    if (roomy()) $('wScroll').focus({ preventScroll: true });
-  } else if (e.key === 'Escape' && $('wq').value) {
-    e.preventDefault();
-    e.stopPropagation();
-    found(true);
   }
 };
 /* ---- the player, in reach while editing ---- */
@@ -698,10 +953,11 @@ document.addEventListener('keydown', e => {
     };
   if (c && /^z$/i.test(k)) return go(() => (e.shiftKey ? $('wRedo') : $('wUndo')).click());
   if (c && /^y$/i.test(k)) return go(() => $('wRedo').click());
+  if (c && /^k$/i.test(k)) return go(() => $('wFindB').click());
   if (c && /^[cv]$/i.test(k)) return go(() => tool(/c/i.test(k) ? 'copy' : 'paste'));
   if (c || e.altKey) return;
   if (e.code === 'Space' && !/BUTTON/.test(e.target.tagName)) return go(() => $('wGo').click());
-  if (k === '/') return go(() => (roomy() ? 0 : $('wAll').click(), $('wq').focus()));
+  if (k === '/') return go(() => $('wFindB').click());
   if (k === 'Escape') return go(() => W.bars && wBars('done'));
   if (e.shiftKey) {
     if (k === 'ArrowLeft' || k === 'ArrowRight') return go(() => stretch(k === 'ArrowLeft' ? -1 : 1));
@@ -731,6 +987,9 @@ document.addEventListener('keydown', e => {
     t: 'tie',
     s: 'slur',
     n: 'a0',
+    j: 'enh',
+    '[': 'shorter',
+    ']': 'longer',
     '+': 'a1',
     '#': 'a1',
     '=': 'a1',
