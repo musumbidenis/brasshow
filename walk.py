@@ -735,5 +735,8 @@ async def main():
 
 
 asyncio.run(main())
+# the way from one version to the next
+import subprocess
+if subprocess.run([sys.executable, H + '/update.py', os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else '../brasshow')]).returncode: bad.append('moving to a new version')
 print('OK' if not bad else 'FAILED: ' + '; '.join(bad))
 sys.exit(1 if bad else 0)

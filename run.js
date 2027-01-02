@@ -16,4 +16,5 @@ sum('reported bars',/ (\d+)\/(2)$/gm,run('evalrep.js',ls('data',/^rep_.*pdf$/)))
 for(const lv of ['clean','photo']) sum('scan notes, '+lv,/ notes (\d+)\/(\d+)/g,run('evalscan.js',ls('scans',new RegExp('^'+lv))));
 { const t=run('evalsigns.js',ls('data/signs',/pdf$/)); sum('rests above the staff',/rests (\d+)\/(\d+)/g,t); sum('tremolo and rolls',/tremolo (\d+)\/(\d+)/g,t); }
 { const t=run('evalcards.js',ls('data/cards',/pdf$/)); sum('scores cut into cards',/cards (\d+)\/(\d+)/g,t); sum('signs drawn too large',/swollen (\d+)\/(\d+)/g,t); }
+{ const t=run('evalstems.js',ls('data/stems',/(pdf|jpg)$/)); sum('two players, tight notes, PDF',/stems pdf (\d+)\/(\d+)/g,t); sum('two players, tight notes, scan',/stems scan (\d+)\/(\d+)/g,t); }
 fs.rmSync(tmp,{recursive:true}); const B=path.join(here,'baseline.json'); if(process.argv.includes('--save')){ fs.writeFileSync(B,JSON.stringify(R,null,1)); console.log('saved'); } else { const old=JSON.parse(fs.readFileSync(B)),bad=Object.keys(old).filter(k=>!R[k]||R[k][0]<old[k][0]); console.log(bad.length?'WORSE: '+bad.map(k=>`${k} ${old[k][0]} -> ${R[k]&&R[k][0]}`).join('; '):'ALL GOOD'); process.exitCode=bad.length?1:0; }
