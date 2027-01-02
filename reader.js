@@ -397,6 +397,51 @@
       cache.set(key, out);
       return out;
     }
+    /* In some PDF files the drawings of the signs come out many times larger than they are printed. The room that the file keeps for
+       each sign shows it: a drawing is about as wide as its room. How many times too large the drawings of a font are, or 1 */
+    const room = (f, g, pl) => {
+      const w = g.width * (f.fontMatrix || [0.001])[0],
+        b = boxOf(pl);
+      return w > 0.02 ? (b.x1 - b.x0) / w : 0;
+    };
+    const large = new Map();
+    function measure() {
+      const seen = new Map(),
+        up = [];
+      let f = null;
+      ops.fnArray.forEach((o, i) => {
+        const a = ops.argsArray[i];
+        if (o === OPS.save) up.push(f);
+        else if (o === OPS.restore) f = up.length ? up.pop() : f;
+        else if (o === OPS.setFont || o === OPS.setGState) {
+          const q = o === OPS.setFont ? a[0] : (a[0].find(z => z[0] === 'Font') || [0, []])[1][0];
+          if (q)
+            try {
+              f = page.commonObjs.get(q);
+            } catch (e) {
+              f = null;
+            }
+        } else if (o === OPS.showText && f && !f.isType3Font) {
+          let M = seen.get(f);
+          if (!M) seen.set(f, (M = new Map()));
+          for (const g of a[0]) {
+            if (!g || typeof g === 'number' || M.size > 40 || M.has(g.fontChar)) continue;
+            const pl = outline(f, g),
+              r = pl && pl.length ? room(f, g, pl) : 0;
+            if (r) M.set(g.fontChar, r);
+          }
+        }
+      });
+      for (const [f, M] of seen) {
+        const r = [...M.values()].filter(q => q > 4).sort((a, b) => a - b);
+        /* most of the signs, not one wide flourish. Programs count in powers of two */
+        if (r.length > M.size / 2) large.set(f.loadedName, 2 ** Math.round(Math.log2(r[r.length >> 1])));
+      }
+    }
+    const toSize = (f, g, pl) => {
+      const k = large.get(f.loadedName);
+      return k && pl && pl.length && room(f, g, pl) > k / 5 ? pl.map(p => p.map(v => v / k)) : pl;
+    };
     function text(arr) {
       const f = st.font;
       if (!f) return;
@@ -436,7 +481,7 @@
           x1: e[0],
           size: sc,
         };
-        const pl = outline(f, g);
+        const pl = large.size ? toSize(f, g, outline(f, g)) : outline(f, g);
         if (pl && pl.length) {
           const k = f.loadedName + '|' + ch + '|' + m[0] + '|' + m[1] + '|' + m[2] + '|' + m[3];
           let z = sized.get(k);
@@ -464,12 +509,68 @@
       st.x = st.lx += a;
       st.y = st.ly += b;
     };
+    /* A page can be drawn through a window, and what is outside it is not printed. Cards and booklets are often made that way: the
+       same full page is drawn again for each line of music, every time through another window */
+    let opening = false;
+    const narrow = b => {
+      if (!(b.x1 >= b.x0)) return;
+      const c = st.clip;
+      st.clip = c
+        ? {
+            x0: Math.max(c.x0, b.x0),
+            y0: Math.max(c.y0, b.y0),
+            x1: Math.min(c.x1, b.x1),
+            y1: Math.min(c.y1, b.y1),
+          }
+        : { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 };
+    };
+    const inside = (x, y) => {
+      const c = st.clip;
+      return x > c.x0 - 0.6 && x < c.x1 + 0.6 && y > c.y0 - 0.6 && y < c.y1 + 0.6;
+    };
+    const middle = b => inside((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
+    const within = (list, from, f) => {
+      let k = from;
+      for (let i = from; i < list.length; i++) if (f(list[i])) list[k++] = list[i];
+      list.length = k;
+    };
+    /* draws, and keeps only what shows through the window */
+    const shown = draw => {
+      const c = st.clip,
+        n = [glyphs.length, shapes.length, h.length, v.length, diag.length];
+      draw();
+      if (!c) return;
+      within(glyphs, n[0], g => (g.b ? middle(g.b) : inside(g.x, g.y)));
+      within(shapes, n[1], s => middle(s.b));
+      within(h, n[2], l => {
+        l.x0 = Math.max(l.x0, c.x0);
+        l.x1 = Math.min(l.x1, c.x1);
+        return l.x1 > l.x0 && l.y > c.y0 - 0.6 && l.y < c.y1 + 0.6;
+      });
+      within(v, n[3], l => {
+        l.y0 = Math.max(l.y0, c.y0);
+        l.y1 = Math.min(l.y1, c.y1);
+        return l.y1 > l.y0 && l.x > c.x0 - 0.6 && l.x < c.x1 + 0.6;
+      });
+      within(diag, n[4], l => inside((l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2));
+    };
+    /* a new window counts from the end of its own path */
+    const endPath = () => {
+      if (opening && path.length) narrow(boxOf(path.map(q => q.p)));
+      opening = false;
+      path = [];
+    };
+    measure();
     const F = ops.fnArray,
       A = ops.argsArray;
     for (let i = 0; i < F.length; i++) {
       const f = F[i],
         a = A[i];
       switch (f) {
+        case OPS.clip:
+        case OPS.eoClip:
+          opening = true;
+          break;
         case OPS.save:
           save();
           break;
@@ -482,6 +583,14 @@
         case OPS.paintFormXObjectBegin:
           save();
           if (a && a[0]) st.ctm = mul(st.ctm, a[0]);
+          if (a && a[1]) {
+            const [p, q, r, s] = a[1];
+            narrow(
+              boxOf([
+                [...app(st.ctm, p, q), ...app(st.ctm, r, q), ...app(st.ctm, r, s), ...app(st.ctm, p, s)],
+              ]),
+            );
+          }
           break;
         case OPS.paintFormXObjectEnd:
           restore();
@@ -504,31 +613,31 @@
           build(a[0], a[1]);
           break;
         case OPS.stroke:
-          stroke();
-          path = [];
+          shown(stroke);
+          endPath();
           break;
         case OPS.closeStroke:
           path.forEach(s => (s.closed = true));
-          stroke();
-          path = [];
+          shown(stroke);
+          endPath();
           break;
         case OPS.fill:
         case OPS.eoFill:
-          fill();
-          path = [];
+          shown(fill);
+          endPath();
           break;
         case OPS.fillStroke:
         case OPS.eoFillStroke:
-          fill();
-          path = [];
+          shown(fill);
+          endPath();
           break;
         case OPS.closeFillStroke:
         case OPS.closeEOFillStroke:
-          fill();
-          path = [];
+          shown(fill);
+          endPath();
           break;
         case OPS.endPath:
-          path = [];
+          endPath();
           break;
         case OPS.beginText:
           st.tm = [1, 0, 0, 1, 0, 0];
@@ -572,7 +681,7 @@
           move(0, st.lead);
           break;
         case OPS.showText:
-          text(a[0]);
+          shown(() => text(a[0]));
           break;
       }
     }

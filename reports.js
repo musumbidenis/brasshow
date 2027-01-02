@@ -2,7 +2,7 @@
    player sends them. */
 const Reports = (() => {
   'use strict';
-  const APP = '2027-01-01r',
+  const APP = '2027-01-02s',
     KEEP = 250,
     ROOM = 12e6,
     KIND = {
@@ -129,6 +129,27 @@ const Reports = (() => {
         return it;
       })
       .catch(() => {}));
+  /* older versions kept a fault again each time it was seen with another number. Put those together, so that one fault is sent once */
+  const faultRef = (m, at) => 'error/' + m.replace(/-?\d+(\.\d+)?/g, '#') + at;
+  line = line
+    .then(async () => {
+      const M = new Map();
+      for (const q of await all()) {
+        if (q.kind !== 'error' || q.sent || !q.detail) continue;
+        const k = faultRef(String(q.detail.message || ''), (q.detail.at || [])[1]),
+          o = M.get(k);
+        if (!o) {
+          M.set(k, q);
+          if (q.ref !== k) await put(Object.assign(q, { ref: k }));
+          continue;
+        }
+        o.n += q.n || 1;
+        await put(o);
+        await del(q.id);
+      }
+      if (M.size) told();
+    })
+    .catch(() => {});
   const drop = ref =>
     (line = line
       .then(async () => {
@@ -172,7 +193,18 @@ const Reports = (() => {
       } catch (e) {
         return { ok, why: 'There is no connection right now. The reports are still saved here.' };
       }
-      if (r.status === 429) return { ok, why: 'The mailbox is full today. Try again tomorrow.' };
+      if (r.status === 429) {
+        const slow = await r.json().then(
+          q => q.error === 'slow',
+          () => false,
+        );
+        return {
+          ok,
+          why: slow
+            ? 'That is enough for now. Send the rest in an hour.'
+            : 'The mailbox is full today. Try again tomorrow.',
+        };
+      }
       if (r.ok || r.status === 413 || r.status === 400) {
         await put(Object.assign(o, { sent: r.ok ? Date.now() : -1 }));
         if (r.ok) ok++;
@@ -204,7 +236,7 @@ const Reports = (() => {
       {
         kind: 'error',
         /* the same fault with another number in its words is still the same fault */
-        ref: 'error/' + m.replace(/-?\d+(\.\d+)?/g, '#') + w[1],
+        ref: faultRef(m, w[1]),
         sig: 'error: ' + m.slice(0, 80),
         detail: { message: m, at: w, where: at },
       },
