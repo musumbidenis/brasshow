@@ -172,6 +172,7 @@ const V = Object.assign(
     conc: 0,
     follow: 'top',
     tiles: 0,
+    slide: 'pos',
     allp: 1,
     v: 5,
   },
@@ -209,6 +210,7 @@ const V = Object.assign(
     }
   })(),
 );
+Music.setSlide(V.slide);
 const LOOK = () => ({ nofing: !V.fing, names: V.names, color: V.color, num: V.num === 'off' ? '' : V.num }),
   smpOf = t => (t.smp && band() && INST[t.set.inst].kind !== 'perc' ? t.smp : INST[t.set.inst].smp);
 let PS = [];
@@ -401,6 +403,7 @@ const sub = () => {
 $('sysBtn').onclick = () => $('setupBtn').click();
 const tempoText = () => {
   $('pct').innerHTML = `${set.pct}%<small>${Math.round((base() * set.pct) / 100)} bpm</small>`;
+  $('wPct').textContent = set.pct + '%';
 };
 /* the phone's back button closes what is open instead of leaving the app */
 const backs = {};
@@ -543,7 +546,7 @@ function show(v) {
     if ($('mixDlg').open) $('mixDlg').close();
     library();
   } else if (v === 'write') {
-    stop();
+    if (WAIT.on) stop();
     if ($('mixDlg').open) $('mixDlg').close();
     openWrite();
   } else {

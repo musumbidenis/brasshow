@@ -321,6 +321,44 @@ function rejoin(f) {
     begin(0.06);
   } else paint(true);
 }
+/* f changes the notes. Nothing stops: what is already on its way sounds to its end, and the new notes are heard from the next one on.
+   Only when the bars themselves change (another time, a bar put in) does the band begin again, from the same bar */
+function live(f) {
+  if (!playing) return f();
+  const O = TL,
+    sig = T => T.bars.map(b => [b.i, b.t, b.L, T.W(b.t), T.W(b.t + b.L)].map(x => Math.round(x * 20)).join()),
+    at = O.bars.filter(b => b.t <= tick + 0.02).pop() || O.bars[0],
+    no = noOf(at.i),
+    into = Math.max(0, tick - at.t),
+    was = sig(O),
+    due = players.map(p => (p.T.ev[p.ptr] ? p.T.ev[p.ptr].t : O.total)),
+    click = clicks[ck] ? clicks[ck].t : O.total;
+  f();
+  const now = sig(TL),
+    n = Math.min(was.length, now.length),
+    next = (L, t) => {
+      const k = L.findIndex(x => x.t >= t - 0.01);
+      return k < 0 ? L.length : k;
+    };
+  rebuildClicks();
+  if (players.length === rec.tracks.length && was.slice(0, n).join() === now.slice(0, n).join()) {
+    players.forEach((p, k) => {
+      p.t = rec.tracks[k];
+      p.T = TLs[k];
+      p.ptr = next(p.T.ev, due[k]);
+    });
+    ck = next(clicks, click);
+    hornEv = null;
+    return mix();
+  }
+  const last = clockBars().length - 1;
+  loop.b = Math.min(loop.b, last);
+  loop.a = Math.min(loop.a, loop.b);
+  const b = TL.bars.find(b => noOf(b.i) === no) || TL.bars[Math.min(at.i, TL.bars.length - 1)];
+  Sound.silence();
+  tick = b.t + Math.min(into, Math.max(0, b.L - 1));
+  begin(0.05);
+}
 function rebuildClicks() {
   clicks = [];
   TL.bars.forEach(x => {

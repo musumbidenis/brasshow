@@ -495,7 +495,7 @@ function editor() {
     `<select id="${id}" aria-label="${lab}">${L.map(o => `<option value="${o[0]}"${String(o[0]) === String(v) ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`;
   const nav = jumpOf(b);
   const T = b.time.join('/');
-  const kd = INST[set.inst].kind;
+  const kd = Music.numbers(set.inst);
   const slid = {};
   E.querySelectorAll('div').forEach(d => {
     const s = d.querySelector('span');
@@ -731,9 +731,9 @@ function act(a) {
     if (!b.notes.length) b.notes.push({ r: 1, full: 1, b: 1, dots: 0 });
     sel = { i: sel.i, j: Math.max(0, sel.j - 1) };
   } else if (a === 'fx') {
-    if (n.f) delete n.f[INST[set.inst].kind];
+    if (n.f) delete n.f[Music.numbers(set.inst)];
   } else if (/^f\d/.test(a)) {
-    n.f = Object.assign({}, n.f, { [INST[set.inst].kind]: a.slice(1) });
+    n.f = Object.assign({}, n.f, { [Music.numbers(set.inst)]: a.slice(1) });
   } else if (a === 'ferm' || a === 'ss' || a === 'se') {
     if (n[a]) delete n[a];
     else n[a] = 1;
