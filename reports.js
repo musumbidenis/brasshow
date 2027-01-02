@@ -2,7 +2,7 @@
    player sends them. */
 const Reports = (() => {
   'use strict';
-  const APP = '2027-01-02t',
+  const APP = '2027-01-02u',
     KEEP = 250,
     ROOM = 12e6,
     KIND = {

@@ -1,11 +1,14 @@
-/* ---- writing music: a new piece from nothing, or changes to one that is here. The rules for bars are in compose.js ---- */
+/* ---- editing music: a new piece from nothing, or changes to one that is here, also while it plays. The rules for bars are in compose.js, the
+   tools and their places on the screen in edit.js ---- */
 const W = {
   i: 0,
   j: 0,
   typing: true /* the next note goes to i,j. When false, the note at i,j is chosen and the tools change it */,
   last: null /* the note written last */,
   pen: { b: 4, dots: 0, t: 0 },
-  bars: null /* {a,z} while bars are being chosen */,
+  bars: null /* {a,z} while bars are chosen; with ja and jz only the notes from ja of bar a to jz of bar z */,
+  auto: true /* go on to the next place after each note */,
+  follow: true /* the page moves along with the music */,
   un: [],
   re: [],
   id: null,
@@ -31,9 +34,14 @@ function openWrite() {
     W.re = [];
     W.id = rec.id;
   }
-  loop.on = false;
-  $('loop').setAttribute('aria-pressed', false);
-  $('loopRow').hidden = true;
+  /* written out repeats are folded up here, so bars chosen for a loop would be others */
+  if (V.repeats && loop.on) {
+    loop.on = false;
+    $('loop').setAttribute('aria-pressed', false);
+    $('loopRow').hidden = true;
+  }
+  const now = TL.ev[evAt(tick)],
+    at = now && { i: (play().bars[now.i] || {}).no ? noAt(play().bars[now.i].no) : now.i, j: now.j };
   /* the octave stands still while notes are being written */
   rec.tracks.forEach(t => {
     t.octWas = t.set.oct;
@@ -48,20 +56,27 @@ function openWrite() {
         all.forEach(s => Compose.more(s));
   }
   const none = song.bars.every(b => b.notes.every(n => n.r)),
-    b = none ? 0 : Math.min(song.bars.length - 1, TL.ev[evAt(tick)]?.i ?? 0);
-  Object.assign(W, { i: b, j: 0, typing: none, last: null, bars: null, over: false });
+    b = none || !at ? 0 : Math.min(song.bars.length - 1, at.i),
+    j = at && song.bars[b].notes[at.j] ? at.j : 0;
+  Object.assign(W, { i: b, j, typing: none, last: null, bars: null, over: false, follow: true });
+  W.auto = none || mem.get('wAuto') === '1';
   if (!none && wAt().r) W.typing = true;
   if (!W.typing) W.pen = lenOf(wAt());
   wL = null;
   wV = Music.view(song, set);
-  retime();
+  live(retime);
+  place2();
   writeIcon();
   wKeys();
   drawWrite(true);
 }
+/* the bar with this number */
+const noAt = no => {
+  const k = song.bars.findIndex((b, i) => (b.no ?? i + 1) === no);
+  return k < 0 ? 0 : k;
+};
 /* leaving: bars that were only added to write on go away again */
 function closeWrite() {
-  stop();
   const all = everySong(),
     N = song.bars.length;
   let n = 0;
@@ -80,10 +95,21 @@ function closeWrite() {
     delete t.octWas;
     if (t.song !== song) Music.finger(t.song, t.set);
   });
-  tick = 0;
-  loop.a = 0;
-  refresh(true);
-  loop.b = Math.min(3, clockBars().length - 1);
+  if (V.repeats) loop.on = false;
+  $('loop').setAttribute('aria-pressed', loop.on);
+  $('loopRow').hidden = !loop.on;
+  W.bars = null;
+  if (!playing) {
+    /* the song goes on from where the editing was */
+    const b = TL.bars.find(b => b.i === Math.min(W.i, song.bars.length - 1));
+    tick = b ? b.t : 0;
+  }
+  live(() => refresh(true));
+  if (!loop.on) {
+    loop.a = 0;
+    loop.b = Math.min(3, clockBars().length - 1);
+  }
+  $('loopA').value = loop.a;
   $('loopB').value = loop.b;
   persist();
 }
@@ -156,13 +182,12 @@ function wDone(wide) {
       }
   bad = Music.check(song);
   rec.when = Date.now();
-  retime();
+  live(retime);
   persist();
   drawWrite(true);
 }
 /* do f; when it gives a reason why it cannot be done, everything is as before and the reason is shown */
 function wTry(f, wide) {
-  stop();
   const w = !rec.orig && !rec.made && rec.id !== 'demo';
   wSnap(wide);
   const r = f() || {};
@@ -211,45 +236,52 @@ function sayNote(n) {
     })
     .catch(() => {});
 }
-/* put a note where the writing goes on. d: the step as the player reads it, al: its sharp or flat */
+/* one note into the song at a place. d: the step as the player reads it, al: its sharp or flat */
+function putNote(at, { d, al, h, r }, pen) {
+  const i = at.i,
+    v = viewBar(i) || viewBar(song.bars.length - 1),
+    n = r ? { r: 1 } : h ? { s: 'B', o: 4, h } : {};
+  if (!r && !h) {
+    /* the pitch is set on the bar as it is, then carried into the new note */
+    const p = d - (v.vst || 0);
+    n.s = Music.LET[((p % 7) + 7) % 7];
+    n.o = Math.floor(p / 7);
+  }
+  const q = Compose.put(song, i, at.j, n, pen);
+  if (!q.why && !r && !h && al !== undefined) {
+    const x = song.bars[q.first.i].notes[q.first.j],
+      chain = chainOf(q.first, q.last);
+    Compose.pitch(song, song.bars[q.first.i], v, x, d, al);
+    chain.slice(1).forEach(y => {
+      y.s = x.s;
+      y.o = x.o;
+      delete y.acc;
+    });
+  }
+  return q;
+}
+/* put a note where the writing goes on. tied: the note it is tied to */
 function writeNote(at, { d, al, h, r }, tied) {
   const old = wAt(at),
     over = !!old && !old.r && W.typing;
   const res = wTry(() => {
-    const i = at.i,
-      n = r ? { r: 1 } : h ? { s: 'B', o: 4, h } : {},
-      v = viewBar(i);
-    if (!r && !h) Object.assign(n, { s: 'C', o: 4 });
-    const back = tied && wAt(W.last);
-    const q = Compose.steady(song, i, () => {
-      if (!r && !h) {
-        /* the pitch is set on the bar as it is, then carried into the new note */
-        const p = Compose.diat({ s: 'C', o: 0 }) + d - (v.vst || 0);
-        n.s = Music.LET[((p % 7) + 7) % 7];
-        n.o = Math.floor(p / 7);
-      }
-      const q = Compose.put(song, i, at.j, n, W.pen);
-      if (q.why) return q;
-      if (!r && !h) {
-        const x = song.bars[q.first.i].notes[q.first.j];
-        if (al !== undefined) {
-          const chain = chainOf(q.first, q.last);
-          Compose.pitch(song, song.bars[q.first.i], v, x, d, al);
-          chain.slice(1).forEach(y => {
-            y.s = x.s;
-            y.o = x.o;
-            delete y.acc;
-          });
-        }
-        if (back) back.tie = 1;
-      }
+    const q = Compose.steady(song, at.i, () => {
+      const q = putNote(at, { d, al, h, r }, W.pen);
+      if (!q.why && tied) tied.tie = 1;
       return q;
     });
     if (q.why) return q;
-    W.last = r ? null : q.last;
-    W.i = q.next.i;
-    W.j = q.next.j;
-    W.typing = true;
+    if (W.auto || r) {
+      W.last = r ? null : q.last;
+      W.i = q.next.i;
+      W.j = q.next.j;
+      W.typing = true;
+    } else {
+      W.last = null;
+      W.i = q.first.i;
+      W.j = q.first.j;
+      W.typing = false;
+    }
     return q;
   });
   if (!res) return;
@@ -317,9 +349,22 @@ function wPlay(k) {
   }
   const { d, al } = Compose.spell(viewBar(W.i).key, k);
   if (W.typing || wAt().r) writeNote(W, { d, al });
-  else repitch(W, d, al);
+  else change(d, al);
+}
+/* another pitch for the chosen note, and on to the next one when that is asked for */
+function change(d, al) {
+  repitch(W, d, al);
+  if (!W.auto) return;
+  const L = song.bars.flatMap((b, i) => b.notes.map((n, j) => ({ n, i, j }))),
+    k = L.findIndex(x => x.i === W.i && x.j === W.j),
+    q = L.slice(k + 1).find(x => !x.n.held);
+  if (!q) return;
+  Object.assign(W, { i: q.i, j: q.j, last: null, typing: !!q.n.r });
+  if (!q.n.r) W.pen = lenOf(q.n);
+  drawWrite(true);
 }
 function goTo(i, j, typing) {
+  W.bars = null;
   W.i = i;
   W.j = j;
   W.last = null;
@@ -349,6 +394,21 @@ function wStep(d) {
 }
 /* the tools */
 function wAct(a) {
+  if (a === 'auto') {
+    W.auto = !W.auto;
+    mem.set('wAuto', W.auto ? 1 : 0);
+    return drawWrite();
+  }
+  if (W.bars && a !== 'bars') {
+    if (/^(up|down)$/.test(a)) return wBars(a);
+    if (a === 'del' || a === 'rest') return wBars('clear');
+    if (/^a-?\d$/.test(a)) return wBars('acc', +a.slice(1));
+    if (a === 'prev' || a === 'next') {
+      const { a: A, z, ja, jz } = spanOf();
+      return a === 'prev' ? goTo(A, ja) : goTo(z, Math.min(jz, song.bars[z].notes.length - 1));
+    }
+    return toast(a === 'tie' ? 'Choose one note for a tie.' : 'Choose one note to change its length.');
+  }
   const T = target();
   if (/^b\d/.test(a) || a === 'dot' || a === 'trip') {
     const p = Object.assign({}, W.pen);
@@ -407,19 +467,20 @@ function wAct(a) {
     });
     return;
   }
-  if (a === 'more') return openSigns();
   if (a === 'bars') {
     W.bars = W.bars ? null : { a: W.i, z: W.i };
-    wKeys();
     return drawWrite();
   }
   if (a === 'tie' && W.typing && T && !drums())
-    return writeNote(W, { d: stepOf(T), al: T.n.a + altShift(T) }, true);
+    return writeNote(W, { d: stepOf(T), al: T.n.a + altShift(T) }, T.n);
   if (!T || T.n.r) return toast('Choose a note first: tap it.');
-  if (drums() && /^(a-?\d|up|down|tie)$/.test(a)) return;
+  if (drums() && /^(a-?\d|up|down|oup|odown|tie)$/.test(a)) return;
   if (/^a-?\d$/.test(a)) return repitch(T, stepOf(T), +a.slice(1));
   if (a === 'up') return repitch(T, stepOf(T) + 1);
   if (a === 'down') return repitch(T, stepOf(T) - 1);
+  /* an octave keeps the sharp or flat */
+  if (a === 'oup' || a === 'odown')
+    return repitch(T, stepOf(T) + (a === 'oup' ? 7 : -7), viewBar(T.i).notes[T.j].a);
   if (a === 'tie') {
     const L = song.bars.flatMap((b, i) => b.notes.map((n, j) => ({ n, i, j }))),
       q = L[L.findIndex(x => x.n === T.n) + 1];
@@ -435,15 +496,47 @@ const altShift = p => {
 };
 
 /* ---- bars ---- */
-const spanOf = () => ({ a: Math.min(W.bars.a, W.bars.z), z: Math.max(W.bars.a, W.bars.z) });
-function wBars(k) {
-  const { a, z } = spanOf(),
-    n = z - a + 1;
+const spanOf = () => {
+  const { a, z, ja, jz } = W.bars,
+    part = ja !== undefined,
+    turned = z < a || (part && z === a && jz < ja);
+  return {
+    a: Math.min(a, z),
+    z: Math.max(a, z),
+    ja: part ? (turned ? jz : ja) : 0,
+    jz: part ? (turned ? ja : jz) : Infinity,
+    part,
+  };
+};
+/* is note j of bar i among the chosen ones */
+const chosen = (i, j, S = spanOf()) =>
+  (i > S.a || (i === S.a && j >= S.ja)) && (i < S.z || (i === S.z && j <= S.jz));
+function wBars(k, al) {
+  const S0 = spanOf(),
+    { a, z } = S0,
+    n = z - a + 1,
+    inIt = (i, j) => chosen(i, j, S0);
   /* after a tool, the next tap begins a new choice */
   delete W.bars.on;
   if (k === 'done') {
     W.bars = null;
-    wKeys();
+    return drawWrite();
+  }
+  if (k === 'copy' && S0.part) {
+    const seq = [];
+    for (let i = a; i <= z; i++)
+      song.bars[i].notes.forEach((n, j) => {
+        if (!inIt(i, j)) return;
+        const v = viewBar(i).notes[j];
+        seq.push({
+          full: n.full,
+          tie: n.tie,
+          pen: lenOf(n),
+          x: n.r ? { r: 1 } : drums() ? { h: Compose.copy(n.h) } : { d: Compose.diat(v), al: v.a },
+        });
+      });
+    clip = { seq, drums: drums() };
+    toast(`${many(seq.filter(q => !q.x.r).length, 'note')} copied. Tap where they should go, then Paste.`);
     return drawWrite();
   }
   if (k === 'copy') {
@@ -460,6 +553,32 @@ function wBars(k) {
   if (k === 'paste') {
     if (!clip) return;
     if (clip.drums !== drums()) return toast('Drum notes and pitched notes cannot be mixed.');
+    if (clip.seq) {
+      let at = { i: a, j: S0.ja },
+        first = null,
+        last = null;
+      const r = wTry(() => {
+        for (const c of clip.seq) {
+          while (at.i >= song.bars.length) Compose.more(song);
+          if (c.full) {
+            at = { i: at.i + 1, j: 0 };
+            continue;
+          }
+          const q = Compose.steady(song, at.i, () => putNote(at, c.x, c.pen));
+          if (q.why) return q;
+          if (c.tie && !c.x.r) wAt(q.last).tie = 1;
+          first = first || q.first;
+          last = q.last;
+          at = q.next;
+        }
+        Compose.steady(song, a, () => ({}));
+      });
+      if (r && first) {
+        W.bars = { a: first.i, ja: first.j, z: last.i, jz: last.j, free: 1 };
+        drawWrite(true);
+      }
+      return;
+    }
     const r = wTry(
       () => {
         const need = a + clip.bars.length - song.bars.length;
@@ -502,6 +621,13 @@ function wBars(k) {
     }
     return;
   }
+  if (k === 'addz')
+    return void (
+      wTry(
+        () => everySong().forEach(s => (z + 1 < s.bars.length ? Compose.insert(s, z + 1) : Compose.more(s))),
+        true,
+      ) && ((W.bars = { a: z + 1, z: z + 1 }), wPlace(z + 1), drawWrite(true))
+    );
   if (k === 'add')
     return void (
       wTry(() => everySong().forEach(s => Compose.insert(s, a)), true) &&
@@ -517,6 +643,16 @@ function wBars(k) {
     );
     return drawWrite(true);
   }
+  if (k === 'clear' && S0.part) {
+    wTry(() => {
+      Compose.steady(song, a, () => {
+        for (let i = z; i >= a; i--)
+          for (let j = song.bars[i].notes.length - 1; j >= 0; j--)
+            if (inIt(i, j) && !song.bars[i].notes[j].r) Compose.clear(song, i, j);
+      });
+    });
+    return goTo(a, Math.min(S0.ja, song.bars[a].notes.length - 1));
+  }
   if (k === 'clear')
     return void (
       wTry(() => {
@@ -529,38 +665,53 @@ function wBars(k) {
         });
       }) && wPlace(a)
     );
-  if (/^(up|down|oup|odown)$/.test(k)) {
+  if (/^(up|down|oup|odown|acc)$/.test(k)) {
     if (drums()) return;
-    const by = { up: 1, down: -1, oup: 7, odown: -7 }[k];
+    const by = { up: 1, down: -1, oup: 7, odown: -7, acc: 0 }[k];
     wTry(() => {
       const V0 = wV;
-      Compose.steady(song, z + 1, () => {
-        for (let i = a; i <= z; i++) {
-          const N = song.bars[i].notes.map((n, j) => [n, V0.bars[i].notes[j]]).filter(x => !x[0].r),
-            A = N.map(([, v]) => [Compose.diat(v), v.a]);
-          N.forEach(([n]) => delete n.acc);
-          N.forEach(([n], x) => {
-            /* an octave keeps the sharps and flats; a step stays in the key */
-            const d = A[x][0],
-              ka = Compose.keyAlt(V0.bars[i].key, d);
-            Compose.pitch(
-              song,
-              song.bars[i],
-              V0.bars[i],
-              n,
-              d + by,
-              Math.abs(by) === 7 ? A[x][1] : Compose.keyAlt(V0.bars[i].key, d + by) + (A[x][1] - ka),
-            );
-          });
-        }
-      });
+      /* notes beside the chosen ones keep their sound */
+      Compose.steady(
+        song,
+        a,
+        () => {
+          for (let i = a; i <= z; i++) {
+            const N = song.bars[i].notes
+                .map((n, j) => [n, V0.bars[i].notes[j], j])
+                .filter(x => !x[0].r && inIt(i, x[2])),
+              A = N.map(([, v]) => [Compose.diat(v), v.a]);
+            N.forEach(([n]) => {
+              delete n.acc;
+              delete n.was;
+            });
+            N.forEach(([n], x) => {
+              /* an octave keeps the sharps and flats; a step stays in the key */
+              const d = A[x][0],
+                ka = Compose.keyAlt(V0.bars[i].key, d);
+              Compose.pitch(
+                song,
+                song.bars[i],
+                V0.bars[i],
+                n,
+                d + by,
+                k === 'acc'
+                  ? al
+                  : Math.abs(by) === 7
+                    ? A[x][1]
+                    : Compose.keyAlt(V0.bars[i].key, d + by) + (A[x][1] - ka),
+              );
+            });
+          }
+        },
+        z - a + 6,
+      );
     });
     return;
   }
-  const N = song.bars.slice(a, z + 1).flatMap(b => b.notes),
+  const N = song.bars.slice(a, z + 1).flatMap((b, q) => b.notes.filter((n, j) => inIt(a + q, j))),
     S = N.filter(n => !n.r);
   if (k === 'slur' || k === 'loud' || k === 'soft') {
-    if (S.length < 2) return toast('Choose bars with at least two notes.');
+    if (S.length < 2) return toast('Choose at least two notes.');
     const f = S[0],
       l = S[S.length - 1];
     wTry(() => {
@@ -603,6 +754,7 @@ function wPlace(i) {
   W.j = 0;
   W.last = null;
   W.typing = !wAt() || wAt().r === 1;
+  if (!W.typing) W.pen = lenOf(wAt());
 }
 
 /* ---- the page ---- */
@@ -650,34 +802,34 @@ function drawWrite(see) {
   const T = target();
   $('wTitle').textContent = rec.tracks[0].song.title || 'Untitled';
   $('wPart').textContent = written();
+  $('wPart').hidden = !written();
   $('wUndo').disabled = !W.un.length;
   $('wRedo').disabled = !W.re.length;
   $('wHow').textContent = whereText();
-  const lit = {
-    ['b' + W.pen.b]: 1,
-    dot: W.pen.dots,
-    trip: W.pen.t,
-    tie: !W.typing && T && T.n.tie,
-    bars: !!W.bars,
-  };
-  if (!W.typing && T && !T.n.r && !drums()) {
-    const v = viewBar(W.i).notes[W.j];
-    lit['a' + v.a] = 1;
-  }
-  document.querySelectorAll('#write [data-w]').forEach(b => {
-    if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', !!lit[b.dataset.w]);
-  });
-  document.querySelectorAll('#write .one').forEach(b => (b.hidden = W.typing || !!W.bars || !T || drums()));
-  $('wPaste').disabled = !clip;
+  drawTools(T);
+  ends();
   if (!W.typing && !W.bars && T && !T.n.r && !drums()) handle(T, s);
   /* messages stand just above the tools */
-  document.body.style.setProperty('--wb', innerHeight - $('wInfo').getBoundingClientRect().top + 10 + 'px');
+  $('wMain').style.setProperty(
+    '--wf',
+    $('wMain').getBoundingClientRect().bottom - $('wScroll').getBoundingClientRect().bottom + 'px',
+  );
+  document.body.style.setProperty(
+    '--wb',
+    innerHeight - $('wScroll').getBoundingClientRect().bottom + 10 + 'px',
+  );
   if (see) wSee();
 }
 const whereText = () => {
   if (W.bars) {
-    const { a, z } = spanOf();
-    return a === z ? `Bar ${a + 1}` : `Bars ${a + 1} to ${z + 1}`;
+    const { a, z, part } = spanOf();
+    if (part) {
+      const k = song.bars
+        .slice(a, z + 1)
+        .reduce((t, b, q) => t + b.notes.filter((n, j) => !n.r && chosen(a + q, j)).length, 0);
+      return `${many(k, 'note')} chosen`;
+    }
+    return a === z ? `Bar ${a + 1} chosen` : `Bars ${a + 1} to ${z + 1} chosen`;
   }
   const b = song.bars[W.i],
     n = wAt();
@@ -690,6 +842,11 @@ const whereText = () => {
   const l = LEN.find(l => l[0] === n.b);
   return `Bar ${W.i + 1}: ${drums() ? struck(n) : Music.nameOf(viewBar(W.i).notes[W.j])}, ${n.dots ? 'dotted ' : ''}${l ? l[1].toLowerCase() : ''}`;
 };
+/* the left or right side of a note */
+const edgeX = (D, i, j, right, s) => {
+  const g = D.at[i + ':' + j];
+  return g ? g.cx + (right ? 1.3 : -1.3) * s : right ? D.boxes[i].x1 : D.boxes[i].x0;
+};
 /* where the next note goes, the chosen note, or the chosen bars */
 function marksOn(r, s) {
   let t = '';
@@ -700,8 +857,12 @@ function marksOn(r, s) {
     const b = D.boxes[i];
     if (song.bars[i].bad)
       t += `<rect class="wbad" x="${b.x0}" y="${y0}" width="${b.x1 - b.x0}" height="${h}"/>`;
-    if (W.bars && i >= spanOf().a && i <= spanOf().z)
-      t += `<rect class="wsel" x="${b.x0}" y="${y0}" width="${b.x1 - b.x0}" height="${h}"/>`;
+    if (W.bars && i >= spanOf().a && i <= spanOf().z) {
+      const S = spanOf(),
+        x = S.part && i === S.a ? edgeX(D, i, S.ja, 0, s) : b.x0,
+        x1 = S.part && i === S.z ? edgeX(D, i, S.jz, 1, s) : b.x1;
+      t += `<rect class="wsel" x="${x}" y="${y0}" width="${Math.max(0, x1 - x)}" height="${h}"/>`;
+    }
   }
   if (W.bars || !r.ix.includes(W.i)) return t;
   const g = D.at[W.i + ':' + W.j],
@@ -767,37 +928,64 @@ function wSee() {
   if (a < S.scrollTop + 4) S.scrollTop = Math.max(0, a - 6);
   else if (z > S.scrollTop + S.clientHeight - 4) S.scrollTop = z - S.clientHeight + 6;
 }
+/* the note nearest to a point on the screen, and how high on the staff the point is */
+function noteUnder(cx, cy) {
+  const L = [...$('wLines').children];
+  if (!L.length) return null;
+  const el = L.reduce((a, b) => {
+      const d = q => {
+        const R = q.getBoundingClientRect();
+        return cy < R.top ? R.top - cy : cy > R.bottom ? cy - R.bottom : 0;
+      };
+      return d(b) < d(a) ? b : a;
+    }),
+    r = wL.rows[+el.dataset.k],
+    D = r.D,
+    R = el.firstChild.getBoundingClientRect(),
+    q = D.w / R.width,
+    x = (cx - R.left) * q,
+    i = r.ix.find(i => x < D.boxes[i].x1) ?? r.ix[r.ix.length - 1],
+    H = D.hits.filter(h => h.i === i),
+    h =
+      H.find(h => x >= h.x0 && x < h.x1) ||
+      H.reduce((a, b) => (Math.abs(b.cx - x) < Math.abs(a.cx - x) ? b : a));
+  return { i, j: h.j, p: Math.max(-9, Math.min(17, Math.round(((D.bot - (cy - R.top) * q) * 2) / wL.s))) };
+}
 $('wLines').onclick = e => {
   const el = e.target.closest('.wl');
   if (!el || e.target === pull || Date.now() - pulled < 80) return;
-  const r = wL.rows[+el.dataset.k],
-    D = r.D,
-    s = wL.s,
-    R = el.firstChild.getBoundingClientRect(),
-    q = D.w / R.width,
-    x = (e.clientX - R.left) * q,
-    y = (e.clientY - R.top) * q;
-  const i = r.ix.find(i => x < D.boxes[i].x1) ?? r.ix[r.ix.length - 1];
-  if (W.bars) {
+  const { i, j, p } = noteUnder(e.clientX, e.clientY),
+    n = song.bars[i].notes[j];
+  /* the page stays with the note that is being put right */
+  if (playing) W.follow = false;
+  if (e.shiftKey) {
+    const S = W.bars && W.bars.free ? W.bars : { a: W.i, ja: W.j };
+    W.bars = { a: S.a, ja: S.ja, z: i, jz: j, free: 1 };
+    return drawWrite();
+  }
+  if (W.bars && !W.bars.free) {
     /* the first tap chooses a bar, the next one stretches to it */
     const { a, z } = spanOf();
     W.bars = a === z && i !== a && W.bars.on ? { a, z: i } : { a: i, z: i, on: 1 };
     wPlace(Math.min(W.bars.a, W.bars.z));
     return drawWrite();
   }
-  const H = D.hits.filter(h => h.i === i),
-    h =
-      H.find(h => x >= h.x0 && x < h.x1) ||
-      H.reduce((a, b) => (Math.abs(b.cx - x) < Math.abs(a.cx - x) ? b : a)),
-    n = song.bars[i].notes[h.j];
+  const here = !W.bars && W.typing && W.i === i && W.j === j;
   if (!n.r) {
-    goTo(i, h.j);
+    goTo(i, j);
     return sayNote(wAt());
   }
-  stop();
-  const p = Math.max(-9, Math.min(17, Math.round(((D.bot - y) * 2) / s))),
-    at = { i, j: h.j };
+  /* a tap chooses a rest. Another tap writes a note there, as high as the tap */
+  if (!here) {
+    goTo(i, j);
+    if (!mem.get('tipRest')) {
+      mem.set('tipRest', 1);
+      toast('Tap a key to write a note here, or tap the staff again.', 5000);
+    }
+    return;
+  }
   W.typing = false;
+  const at = { i, j };
   if (drums()) {
     const { own, list } = drumsOf(),
       L = list.map(k => headOf(k, own)),
@@ -806,6 +994,96 @@ $('wLines').onclick = e => {
   }
   writeNote(at, { d: p + { G: 30, F: 18, C3: 24, C4: 22 }[viewBar(i).clef] });
 };
+/* only the marks: while a choice is being stretched */
+function drawMarks() {
+  wL.rows.forEach((r, k) => {
+    const o = $('wLines').children[k].querySelector('.wo'),
+      w = o.querySelector('.wn');
+    o.innerHTML = marksOn(r, wL.s);
+    if (w) o.append(w);
+  });
+  $('wHow').textContent = whereText();
+  ends();
+}
+/* a handle at each end of what is chosen */
+function ends() {
+  for (const [id, right] of [
+    ['wA', 0],
+    ['wZ', 1],
+  ]) {
+    const d = $(id);
+    if (!W.bars) {
+      d.hidden = true;
+      continue;
+    }
+    const S = spanOf(),
+      i = right ? S.z : S.a,
+      k = wL.rows.findIndex(r => r.ix.includes(i)),
+      el = $('wLines').children[k];
+    if (!el) continue;
+    const D = wL.rows[k].D,
+      R = el.firstChild.getBoundingClientRect(),
+      E = $('wScroll').getBoundingClientRect(),
+      q = R.width / D.w || 1,
+      x = S.part ? edgeX(D, i, right ? S.jz : S.ja, right, wL.s) : right ? D.boxes[i].x1 : D.boxes[i].x0;
+    d.hidden = false;
+    d.style.left = R.left - E.left + x * q - 22 + 'px';
+    d.style.top = R.top - E.top + $('wScroll').scrollTop + (D.top - 1.6 * wL.s) * q + 'px';
+    d.style.height = (D.bot - D.top + 3.2 * wL.s) * q + 'px';
+  }
+}
+for (const id of ['wA', 'wZ']) {
+  const d = $(id);
+  let fix = null;
+  d.onpointerdown = e => {
+    d.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    const S = spanOf(),
+      n = song.bars[S.z].notes.length - 1;
+    W.follow = false;
+    fix = id === 'wA' ? { i: S.z, j: Math.min(S.jz, n) } : { i: S.a, j: S.ja };
+  };
+  d.onpointermove = e => {
+    if (!fix) return;
+    const h = noteUnder(e.clientX, e.clientY);
+    W.bars = { a: fix.i, ja: fix.j, z: h.i, jz: h.j, free: 1 };
+    drawMarks();
+  };
+  d.onpointerup = d.onpointercancel = () => {
+    if (!fix) return;
+    fix = null;
+    pulled = Date.now();
+    drawWrite();
+  };
+}
+/* with a mouse: press and draw over the notes */
+{
+  let from = null;
+  $('wLines').addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button === 0 && !e.shiftKey)
+      from = { x: e.clientX, y: e.clientY, on: false };
+  });
+  addEventListener('pointermove', e => {
+    if (!from) return;
+    if (!from.on) {
+      if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < 12) return;
+      from.on = true;
+      from.at = noteUnder(from.x, from.y);
+      W.follow = false;
+    }
+    const h = noteUnder(e.clientX, e.clientY);
+    W.bars = { a: from.at.i, ja: from.at.j, z: h.i, jz: h.j, free: 1 };
+    drawMarks();
+  });
+  for (const t of ['pointerup', 'pointercancel'])
+    addEventListener(t, () => {
+      if (from && from.on) {
+        pulled = Date.now();
+        drawWrite();
+      }
+      from = null;
+    });
+}
 /* the sounding note while it plays */
 let wNow = null;
 function paintWrite() {
@@ -825,8 +1103,9 @@ function paintWrite() {
   if (!g) return;
   el.querySelector('.wo').insertAdjacentHTML(
     'beforeend',
-    `<g class="wn"><rect x="${g.cx - 1.2 * s}" y="${D.top - 1.6 * s}" width="${2.4 * s}" height="${D.bot - D.top + 3.2 * s}" rx="4"/>${Engrave.heads(D, e.i, e.j, s)}</g>`,
+    `<g class="wn"><rect x="${g.cx - 1}" y="${D.top - 1.6 * s}" width="2.2" height="${D.bot - D.top + 3.2 * s}"/></g>`,
   );
+  if (!W.follow) return;
   const S = $('wScroll'),
     a = el.offsetTop - S.offsetTop;
   if (a < S.scrollTop || a + el.offsetHeight > S.scrollTop + S.clientHeight) S.scrollTop = a - 6;
@@ -837,6 +1116,7 @@ function writeIcon() {
     : '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3l15 9-15 9z"/></svg>';
   $('wGo').setAttribute('aria-label', playing ? 'Stop' : 'Play from here');
   if (!playing) paintWrite();
+  followBtn();
 }
 $('wGo').onclick = () => {
   if (playing) return stop();
@@ -845,8 +1125,26 @@ $('wGo').onclick = () => {
     from = E.find(e => e.i > W.i || (e.i === W.i && e.j >= W.j));
   tick = from && E.some(e => e.t >= from.t - 0.01 && !e.n.r) ? from.t : 0;
   wNow = null;
+  W.follow = true;
   start();
 };
+/* the page waits at the note that was tapped, until it is asked to go along again */
+const followBtn = () => ($('wFollow').hidden = !playing || W.follow);
+$('wFollow').onclick = () => {
+  W.follow = true;
+  wNow = null;
+  followBtn();
+};
+for (const t of ['wheel', 'touchmove'])
+  $('wScroll').addEventListener(
+    t,
+    () => {
+      if (!playing || !W.follow) return;
+      W.follow = false;
+      followBtn();
+    },
+    { passive: true },
+  );
 
 /* ---- the tools and the keys ---- */
 const wGlyph = (k, x, y, s) => Engrave.glyph(k, x, y, s),
@@ -864,67 +1162,9 @@ const wGlyph = (k, x, y, s) => Engrave.glyph(k, x, y, s),
           : ''),
     );
   };
-{
-  const B = (a, inner, name, press) =>
-    `<button data-w="${a}" aria-label="${name}" title="${name}"${press ? ' aria-pressed="false"' : ''}>${inner}</button>`;
-  $('wBar').innerHTML =
-    [1, 2, 4, 8, 16].map(b => B('b' + b, notePic(b), LEN.find(l => l[0] === b)[1], 1)).join('') +
-    B('dot', wPic('<circle cx="13" cy="20" r="3"/>'), 'Dot', 1) +
-    B(
-      'trip',
-      wPic(
-        '<text x="13" y="16" font-size="14" font-weight="700" font-style="italic" text-anchor="middle">3</text><path d="M3 26v-5h20v5" fill="none" stroke="currentColor" stroke-width="1.600"/>',
-      ),
-      'Triplet',
-      1,
-    ) +
-    B('rest', wPic(wGlyph('restQ', 9, 17, 7)), 'Rest') +
-    B('a-1', wPic(wGlyph('flat', 9, 21, 8)), 'Flat', 1) +
-    B('a0', wPic(wGlyph('natural', 9.5, 17, 8)), 'Natural', 1) +
-    B('a1', wPic(wGlyph('sharp', 8.5, 17, 8)), 'Sharp', 1) +
-    B(
-      'tie',
-      wPic(
-        wGlyph('headBlack', 2, 14, 5.6) +
-          wGlyph('headBlack', 18, 14, 5.6) +
-          '<path d="M5 19c4 6 12 6 16 0" fill="none" stroke="currentColor" stroke-width="1.700"/>',
-      ),
-      'Tie',
-      1,
-    ) +
-    B(
-      'del',
-      wPic(
-        '<path d="M9 9h14v16H9l-7-8zM13 13.500l6 7M19 13.500l-6 7" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"/>',
-      ),
-      'Delete',
-    ) +
-    B(
-      'prev',
-      wPic(
-        '<path d="M16 9l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
-      ),
-      'Go back one place',
-    ) +
-    B(
-      'next',
-      wPic(
-        '<path d="M10 9l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
-      ),
-      'Go on one place',
-    ) +
-    B('more', '<span>More</span>', 'More signs');
-}
 /* the piano shows the notes as the player reads them, over the range of the instrument. Drums have a pad each */
 function wKeys() {
-  $('wBar').hidden = !!W.bars;
-  $('wBarTools').hidden = !W.bars;
   const K = $('wKeys');
-  K.hidden = !!W.bars;
-  $('wBar')
-    .querySelectorAll('[data-w^=a],[data-w=tie]')
-    .forEach(b => (b.disabled = drums()));
-  if (W.bars) return;
   if (drums()) {
     K.className = 'pads';
     K.innerHTML = drumsOf()
@@ -961,270 +1201,14 @@ $('wKeys').onclick = e => {
   const b = e.target.closest('[data-n]');
   if (b) wPlay(drums() ? b.dataset.n : +b.dataset.n);
 };
-$('write').addEventListener('click', e => {
-  const b = e.target.closest('[data-w]'),
-    q = e.target.closest('[data-q]');
-  if (b) wAct(b.dataset.w);
-  if (q) wBars(q.dataset.q);
-});
-$('wUndo').onclick = () => {
-  stop();
-  wBack(W.un, W.re);
-};
-$('wRedo').onclick = () => {
-  stop();
-  wBack(W.re, W.un);
-};
+$('wUndo').onclick = () => wBack(W.un, W.re);
+$('wRedo').onclick = () => wBack(W.re, W.un);
 $('wBackBtn').onclick = () => show('play');
-document.addEventListener('keydown', e => {
-  if (
-    view !== 'write' ||
-    document.querySelector('dialog:modal') ||
-    /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)
-  )
-    return;
-  const k = e.key,
-    c = e.ctrlKey || e.metaKey;
-  const go = f => {
-    e.preventDefault();
-    f();
-  };
-  if (c && /^z$/i.test(k)) return go(() => (e.shiftKey ? $('wRedo') : $('wUndo')).click());
-  if (c && /^y$/i.test(k)) return go(() => $('wRedo').click());
-  if (c && /^[cv]$/i.test(k)) {
-    if (!W.bars) return;
-    return go(() => wBars(/c/i.test(k) ? 'copy' : 'paste'));
-  }
-  if (c || e.altKey) return;
-  if (e.code === 'Space' && !/BUTTON/.test(e.target.tagName)) return go(() => $('wGo').click());
-  if (W.bars) {
-    if (k === 'Escape') go(() => wBars('done'));
-    return;
-  }
-  if (/^[a-g]$/i.test(k) && !drums())
-    return go(() => {
-      /* the letter nearest to the note before */
-      const T = target(),
-        from = T && !T.n.r ? stepOf(T) : viewBar(W.i).clef === 'G' ? 34 : 22,
-        w = Music.LET.indexOf(k.toUpperCase());
-      let d = Math.floor(from / 7) * 7 + w;
-      if (d - from > 3) d -= 7;
-      if (from - d > 3) d += 7;
-      W.typing || wAt().r ? writeNote(W, { d }) : repitch(W, d);
-    });
-  const a = {
-    3: 'b16',
-    4: 'b8',
-    5: 'b4',
-    6: 'b2',
-    7: 'b1',
-    '.': 'dot',
-    0: 'rest',
-    r: 'rest',
-    t: 'tie',
-    '+': 'a1',
-    '#': 'a1',
-    '-': 'a-1',
-    ArrowLeft: 'prev',
-    ArrowRight: 'next',
-    ArrowUp: 'up',
-    ArrowDown: 'down',
-    Delete: 'del',
-    Backspace: 'del',
-  }[k];
-  if (a) go(() => wAct(a));
-});
-
 /* ---- signs for one note and one bar ---- */
-let spotOn = null;
 const keyText = k => {
   const M7 = ['C♭', 'G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯'],
     m7 = ['A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯', 'G♯', 'D♯', 'A♯'];
   return `${M7[k + 7]} major, ${m7[k + 7]} minor (${k ? Math.abs(k) + (k > 0 ? '♯' : '♭') : 'none'})`;
-};
-function openSigns() {
-  stop();
-  const T = target();
-  spotOn = T && !T.n.r ? T : wAt() ? { i: W.i, j: W.j, n: wAt() } : null;
-  if (!spotOn) return;
-  fillSigns();
-  $('wsDlg').showModal();
-}
-function fillSigns() {
-  const { i, n } = spotOn,
-    b = song.bars[i],
-    v = viewBar(i),
-    note = !n.r,
-    chip = (k, t, on) => `<button data-s="${k}" aria-pressed="${!!on}">${t}</button>`,
-    pickL = (id, lab, L, now) =>
-      `<label for="${id}">${lab}<select id="${id}">${L.map(o => `<option value="${o[0]}"${String(o[0]) === String(now ?? '') ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></label>`;
-  $('wsN').innerHTML =
-    `<h2>${note ? `The note ${drums() ? struck(n) : Music.nameOf(viewBar(i).notes[spotOn.j] || n)}` : 'This rest'}</h2><div class="pre">` +
-    (note
-      ? STYLES.map(([k, t]) => chip('art-' + k, t, n.art === k)).join('') +
-        chip('trill', 'Trill', n.trill) +
-        chip('breath', 'Breath', n.breath) +
-        chip('ss', 'Slur starts', n.ss) +
-        chip('se', 'Slur ends', n.se)
-      : '') +
-    chip('ferm', 'Fermata', n.ferm) +
-    (note ? chip('l32', 'Demisemiquaver', n.b === 32) : '') +
-    '</div>' +
-    pickL('wsDyn', 'Loudness', DYNS, n.dyn) +
-    pickL('wsHp', 'Louder or softer', HAIRS, n.hp || (n.hpe ? 'e' : '')) +
-    pickL(
-      'wsTmp',
-      'Speed',
-      [...SPEEDS, ...[50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 160].map(x => [x, '♩ = ' + x])].concat(
-        typeof n.tmp === 'number' && n.tmp % 10 ? [[n.tmp, '♩ = ' + n.tmp]] : [],
-      ),
-      n.tmp,
-    );
-  const T = b.time.join('/'),
-    free = !drums() && !Music.readsIn(song, set) && !set.conc,
-    beat = beatOf(b),
-    beats = Math.round(Music.barLen(b) / beat),
-    C = Compose.cap(song, 0);
-  $('wsB').innerHTML =
-    `<h2>Bar ${i + 1}</h2>` +
-    (drums()
-      ? ''
-      : pickL(
-          'wsKey',
-          'Key from here',
-          KEYS.map(k => [k, keyText(k)]),
-          v.key,
-        )) +
-    pickL(
-      'wsTime',
-      'Time from here',
-      (TIMES.includes(T) ? TIMES : [T, ...TIMES]).map(t => [t, t]),
-      T,
-    ) +
-    (free
-      ? pickL(
-          'wsClef',
-          'Clef from here',
-          [
-            ['G', 'Treble'],
-            ['F', 'Bass'],
-          ].concat(/^C/.test(b.clef) ? [[b.clef, b.clef === 'C3' ? 'Alto' : 'Tenor']] : []),
-          b.clef,
-        )
-      : '') +
-    (i
-      ? ''
-      : pickL(
-          'wsPick',
-          'Pick-up bar',
-          [
-            [0, 'No, a full bar'],
-            ...Array.from({ length: beats - 1 }, (_, k) => [(k + 1) * beat, many(k + 1, 'beat')]),
-          ].concat(C < Music.barLen(b) - 0.01 && C % beat ? [[C, 'As it is']] : []),
-          C < Music.barLen(b) - 0.01 ? C : 0,
-        )) +
-    `<div class="pre">${chip('rs', 'Repeat starts', b.rs)}${chip('re', 'Repeat ends', b.re)}</div>` +
-    pickL('wsEnd', 'Ending', ENDINGS(b), b.volta ? Music.passes(b).join() : '') +
-    pickL('wsNav', 'Jump signs', JUMPS, jumpOf(b));
-}
-$('wsDlg').onclick = e => {
-  const c = e.target.closest('[data-s]');
-  if (!c) return;
-  const k = c.dataset.s,
-    { i, n } = spotOn,
-    flip = (o, x) => (o[x] ? delete o[x] : (o[x] = 1));
-  if (k === 'l32') {
-    const r = wTry(() => {
-      const q = Compose.steady(song, i, () => Compose.put(song, i, spotOn.j, n, { b: 32 }));
-      if (!q.why) spotOn = Object.assign({ n: wAt(q.first) }, q.first);
-      return q;
-    });
-    if (r) goTo(spotOn.i, spotOn.j);
-  } else if (k === 'rs' || k === 're')
-    wTry(() => {
-      const on = song.bars[i][k] ? 0 : 1;
-      everySong().forEach(s => s.bars[i] && (s.bars[i][k] = on));
-    }, true);
-  else
-    wTry(() => {
-      if (/^art-/.test(k)) n.art === k.slice(4) ? delete n.art : (n.art = k.slice(4));
-      else flip(n, k);
-    });
-  spotOn.n = wAt(spotOn);
-  fillSigns();
-  const o = $('wsDlg').querySelector(`[data-s="${k}"]`);
-  if (o) o.focus();
-};
-$('wsDlg').onchange = e => {
-  const id = e.target.id,
-    v = e.target.value,
-    { i, n } = spotOn,
-    kv = (k, x) => (x ? (n[k] = x) : delete n[k]);
-  if (id === 'wsDyn') wTry(() => void kv('dyn', v));
-  if (id === 'wsTmp') wTry(() => void kv('tmp', /^\d+$/.test(v) ? +v : v));
-  if (id === 'wsHp')
-    wTry(() => {
-      delete n.hp;
-      delete n.hpt;
-      delete n.hpe;
-      if (v === 'e') n.hpe = 1;
-      else if (v) n.hp = v;
-    });
-  if (id === 'wsKey') {
-    const by = +v - viewBar(i).key;
-    wTry(
-      () =>
-        rec.tracks.forEach(t => keyFrom(t.song, i, by)) ||
-        (rec.voices || []).forEach(t => keyFrom(t.song, i, by)),
-      true,
-    );
-  }
-  if (id === 'wsClef')
-    wTry(() => {
-      const z = Compose.span(song, i, b => b.clef);
-      reclef(song, i, z, v);
-    });
-  if (id === 'wsTime') {
-    const t = v.split('/').map(Number);
-    const r = wTry(() => {
-      const z = Compose.span(song, i, b => b.time.join('/'));
-      let ok = true;
-      everySong().forEach(s => {
-        if (!s.bars[i]) return;
-        if (!Compose.steady(s, i, () => Compose.retime(s, i, t, Math.min(z, s.bars.length)), 999)) ok = false;
-      });
-      if (!ok) return { why: 'A triplet would be cut by a new bar line. Change that triplet first.' };
-      const N = Math.max(...everySong().map(s => s.bars.length));
-      everySong().forEach(s => {
-        while (s.bars.length < N) Compose.more(s);
-      });
-    }, true);
-    if (r) {
-      wPlace(Math.min(i, song.bars.length - 1));
-      spotOn = { i: W.i, j: W.j, n: wAt() };
-      drawWrite(true);
-    }
-  }
-  if (id === 'wsPick') {
-    const r = wTry(() => {
-      if (!everySong().every(s => Compose.pickup(s, +v)))
-        return { why: 'There are notes at the start of bar 1. Move them first.' };
-    }, true);
-    if (r) {
-      wPlace(0);
-      spotOn = { i: 0, j: 0, n: wAt() };
-      drawWrite(true);
-    }
-  }
-  if (id === 'wsEnd' || id === 'wsNav')
-    wTry(
-      () => everySong().forEach(s => s.bars[i] && (id === 'wsEnd' ? setEnding : setJump)(s.bars[i], v)),
-      true,
-    );
-  spotOn.n = wAt(spotOn) || n;
-  fillSigns();
-  const o = $(id);
-  if (o) o.focus();
 };
 function keyFrom(s, i, by) {
   if (s && s.bars[i] && s.bars[i].clef !== 'P') Compose.rekey(s, i, by);
@@ -1390,7 +1374,8 @@ function wPart(k) {
   wV = Music.view(song, set);
   wPlace(Math.min(W.i, song.bars.length - 1));
   W.bars = null;
-  retime();
+  live(retime);
+  mix();
   wKeys();
 }
 function fillParts() {
@@ -1405,8 +1390,8 @@ function fillParts() {
   delete $('wpOld').dataset.sure;
 }
 $('wMore').onclick = $('wName').onclick = () => {
-  stop();
   fillParts();
+  hearNow();
   $('wpDlg').showModal();
 };
 $('wpL').onclick = e => {

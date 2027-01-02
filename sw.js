@@ -22,6 +22,7 @@ const FILES = [
   'js/pocket.js',
   'js/wait.js',
   'js/write.js',
+  'js/edit.js',
   'js/musicxml.js',
   'compose.js',
   'shorten.js',

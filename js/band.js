@@ -289,6 +289,7 @@ function panel() {
     else x.value = v;
   });
   $('metE').checked = metro;
+  $('slRow').hidden = !(tab === 'my' ? [tr()] : rec.tracks).some(t => INST[t.set.inst].kind === 'slide');
   $('cntE').checked = V.count !== 'off';
   $('waitE').checked = !!WAIT.want;
   fills();
@@ -321,7 +322,13 @@ function option(e) {
     refresh(true);
     loop.b = Math.min(3, clockBars().length - 1);
     $('loopB').value = loop.b;
-  } else if (k === 'dark') look();
+  } else if (k === 'slide')
+    rejoin(() => {
+      Music.setSlide(v);
+      rec.tracks.forEach(t => t.song !== song && Music.finger(t.song, t.set));
+      refresh(true);
+    });
+  else if (k === 'dark') look();
   else if (!/^(count|follow)$/.test(k)) redraw();
   panel();
 }
@@ -421,7 +428,7 @@ function fillSetup() {
   $('read').value = I.home ? 'auto' : set.read || 'auto';
   $('chart').textContent = !/valve|slide/.test(I.kind)
     ? Music.describe(song, set) + '.'
-    : I.kind === 'slide'
+    : Music.numbers(set.inst) === 'slide'
       ? 'B♭ 1, F 1, C 6 or 3, D 4 or 1, E♭ 3, G 4, A 2: the standard positions.'
       : Music.describe(song, set) +
         (/Treble/.test(Music.describe(song, set))

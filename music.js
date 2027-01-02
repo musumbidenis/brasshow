@@ -769,11 +769,25 @@
       }
       last = n.fg;
     });
+    /* a slide trombone can be read with valve fingerings too: the same notes, other numbers. The slide itself still goes by position */
+    if (I.kind === 'slide') {
+      let was = null;
+      run.forEach(n => {
+        n.sl = n.fg;
+        if (slideAs !== 'valve') return;
+        const P = slides(n.snd, I.base);
+        n.fg = n.held ? was : (n.f && n.f.valve) || valves(n.snd, I) || (P.length ? V[P[0] - 1] : null);
+        was = n.fg;
+      });
+    }
     return song;
   }
+  let slideAs = 'pos';
+  /* what the numbers under the notes mean for this instrument: slide positions or valves */
+  const numbers = inst => (INST[inst].kind === 'slide' && slideAs === 'valve' ? 'valve' : INST[inst].kind);
   const choices = (n, inst) => {
-    const I = INST[inst];
-    return I.kind === 'slide' ? ['1', '2', '3', '4', '5', '6', '7'] : I.kind === 'valve' ? V.slice() : [];
+    const k = numbers(inst);
+    return k === 'slide' ? ['1', '2', '3', '4', '5', '6', '7'] : k === 'valve' ? V.slice() : [];
   };
   /* ---- the part as the chosen instrument reads it: clef, key and note names ---- */
   const STEPS = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6],
@@ -858,7 +872,8 @@
   /* one line that tells the player what they are reading */
   function describe(song, set) {
     const I = INST[set.inst];
-    if (I.kind === 'slide') return 'Standard slide positions';
+    if (I.kind === 'slide')
+      return slideAs === 'valve' ? 'Valve fingerings on the slide trombone' : 'Standard slide positions';
     if (I.kind === 'keys')
       return {
         sax: 'Standard saxophone fingerings',
@@ -1937,6 +1952,8 @@
     beats,
     valves,
     slides,
+    numbers,
+    setSlide: v => (slideAs = v),
     finger,
     choices,
     chains,

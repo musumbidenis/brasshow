@@ -277,7 +277,9 @@ const light = (n, inst) => {
         ? n.k
         : k === 'none'
           ? 'n'
-          : n.fg;
+          : k === 'slide'
+            ? (n.sl ?? '') + '|' + (n.fg ?? '')
+            : n.fg;
   },
   struck = n =>
     n.k
